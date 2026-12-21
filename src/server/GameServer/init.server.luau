@@ -96,7 +96,7 @@ local function spawnEnemy(session, isBoss)
 	x = math.clamp(x, 6, arena.Length - 6)
 	local y = arena.Y + size / 2
 
-	model:PivotTo(CFrame.new(x, y, arena.Z) * (dir > 0 and CFrame.identity or CFrame.Angles(0, math.pi, 0)))
+	model:PivotTo(CFrame.lookAt(Vector3.new(x, y, arena.Z), Vector3.new(x - dir, y, arena.Z - 0.9)))
 	model.Parent = arena.Enemies
 
 	local hp = Config.EnemyHp(stage) * (isBoss and 15 or 1)
@@ -110,6 +110,7 @@ local function spawnEnemy(session, isBoss)
 		Boss = isBoss,
 		Speed = isBoss and 5 or math.random(6, 9),
 		Phase = math.random() * 10,
+		Mesh = model:GetAttribute("Mesh") == true,
 	})
 end
 
@@ -231,8 +232,13 @@ local function tickSession(session, dt, now)
 			touching += e.Boss and 5 or 1
 		end
 		local bob = math.abs(math.sin(now * 6 + e.Phase)) * 0.6
-		local facing = dx < 0 and CFrame.identity or CFrame.Angles(0, math.pi, 0)
-		e.Model:PivotTo(CFrame.new(e.X, e.BaseY + bob, arena.Z) * facing)
+		local pos = Vector3.new(e.X, e.BaseY + bob, arena.Z)
+		local look = Vector3.new(math.sign(dx) ~= 0 and math.sign(dx) or -1, 0, -0.9)
+		local cf = CFrame.lookAt(pos, pos + look)
+		if e.Mesh then
+			cf *= Arena.RotationFix()
+		end
+		e.Model:PivotTo(cf)
 	end
 
 	local hits = {}
@@ -473,6 +479,7 @@ AdvanceEvent.OnServerEvent:Connect(function(player)
 	recompute(session)
 	session.HeroHp = session.Stats.MaxHp
 	Visuals.UpdateAura(player.Character, d.Class)
+	Visuals.ApplySkin(player.Character, d.Class)
 	local root = getRoot(session)
 	SkillFxEvent:FireClient(player, {
 		Id = "awaken",
@@ -500,7 +507,9 @@ local function setupCharacter(session, character)
 	humanoid.BreakJointsOnDeath = false
 
 	task.wait()
+	Visuals.PrepareBody(humanoid)
 	character:PivotTo(Arena.SpawnPosition(session.Arena))
+	Visuals.ApplySkin(character, session.Data.Class)
 	Visuals.UpdateWeapon(character, session.Data.Equipped)
 	Visuals.UpdateAura(character, session.Data.Class)
 end

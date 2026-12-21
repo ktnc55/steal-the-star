@@ -49,3 +49,29 @@ beschwört Waffen und steigt in stärkere Klassen auf (Verwandlung mit Aura).
 
 ## Balancing anpassen
 Alle Zahlen (Gegner-HP, Gold, Kosten, Klassen, Skills, Waffen, Welten) stehen in `src/shared/Config.luau`.
+
+## 3D-Modelle (Anime-Skins, Gegner, Deko)
+
+Die Modelle werden mit Blender per Skript erzeugt (`blender/`), fertige Dateien liegen in `assets/`:
+- `assets/hunters/Class1.fbx` … `Class7.fbx` – Anime-Skins der 7 Klassen
+- `assets/world/Enemies_<Welt>.fbx` – Gegner + Boss pro Welt
+- `assets/world/Decor_<Welt>.fbx` – Deko pro Welt
+- `assets/previews/` – Vorschaubilder
+
+### In Roblox Studio einbauen
+1. Game Settings › Avatar › **R15** einstellen.
+2. In ReplicatedStorage einen Ordner **Assets** anlegen, darin die Ordner **Hunters**, **Enemies**, **Decor**.
+3. Jede FBX mit **Datei › 3D importieren** laden und das erzeugte Modell verschieben und umbenennen:
+   - `Class1.fbx` → `Assets/Hunters/Class1` (usw. bis Class7)
+   - `Enemies_Grasland.fbx` → `Assets/Enemies/Grasland`
+   - `Decor_Grasland.fbx` → `Assets/Decor/Grasland`
+   - Weltnamen: `Grasland`, `Lavahoehle`, `Kerker`, `Schattenreich`, `Himmelsthron`
+4. Wenn Skins oder Gegner falsch herum stehen: am Ordner **Assets** das Attribut `RotationFixY` (Zahl) auf `180` setzen.
+
+Fehlen die Modelle, nutzt das Spiel automatisch einfache Blöcke.
+
+### Modelle neu erzeugen
+```
+blender -b -P blender/build_hunters.py
+blender -b -P blender/build_world.py
+```

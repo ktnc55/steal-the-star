@@ -66,15 +66,14 @@ task.spawn(function()
 						end
 					end
 				end
-				if nearest and best > Config.AttackRange * 0.7 then
+				if nearest then
 					local dir = math.sign(nearest.Position.X - root.Position.X)
-					humanoid:MoveTo(Vector3.new(nearest.Position.X - dir * 3, root.Position.Y, root.Position.Z))
-				elseif nearest then
-					-- in Reichweite: stehen bleiben und zum Gegner schauen
-					humanoid:MoveTo(root.Position)
-					local dir = math.sign(nearest.Position.X - root.Position.X)
-					if dir ~= 0 then
-						root.CFrame = CFrame.lookAt(root.Position, root.Position + Vector3.new(dir, 0, 0))
+					CameraController.SetFacing(dir, 0.4)
+					if best > Config.AttackRange * 0.7 then
+						humanoid:MoveTo(Vector3.new(nearest.Position.X - dir * 3, root.Position.Y, root.Position.Z))
+					else
+						-- in Reichweite: stehen bleiben
+						humanoid:MoveTo(root.Position)
 					end
 				end
 			end

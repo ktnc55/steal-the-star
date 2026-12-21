@@ -9,14 +9,24 @@ local player = Players.LocalPlayer
 
 local CameraController = {}
 
-local CAMERA_DISTANCE = 52
-local CAMERA_HEIGHT = 9
-local LOOK_HEIGHT = 6
+local CAMERA_DISTANCE = 42
+local CAMERA_HEIGHT = 8
+local LOOK_HEIGHT = 5.5
 local FOV = 38
 
 local shakeUntil = 0
 local shakeStrength = 0
 local camX = nil
+local facingDir = 1 -- 1 = rechts, -1 = links
+local forcedUntil = 0
+
+-- Blickrichtung setzen (z. B. Auto-Modus schaut zum Gegner)
+function CameraController.SetFacing(dir, hold)
+	if dir ~= 0 then
+		facingDir = dir
+		forcedUntil = os.clock() + (hold or 0.3)
+	end
+end
 
 function CameraController.Shake(strength, duration)
 	shakeStrength = math.max(shakeStrength, strength)
@@ -45,6 +55,19 @@ function CameraController.Start()
 			root.CFrame = CFrame.new(pos.X, pos.Y, laneZ) * root.CFrame.Rotation
 			local v = root.AssemblyLinearVelocity
 			root.AssemblyLinearVelocity = Vector3.new(v.X, v.Y, 0)
+		end
+
+		-- Held schaut schräg zur Kamera (3/4-Ansicht), damit man das Gesicht sieht
+		local humanoid = char:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			humanoid.AutoRotate = false
+			local vx = root.AssemblyLinearVelocity.X
+			if math.abs(vx) > 2 and os.clock() > forcedUntil then
+				facingDir = vx > 0 and 1 or -1
+			end
+			local p = root.Position
+			local targetCf = CFrame.lookAt(p, p + Vector3.new(facingDir, 0, -0.9))
+			root.CFrame = root.CFrame:Lerp(targetCf, math.min(dt * 14, 1))
 		end
 
 		-- weich folgen

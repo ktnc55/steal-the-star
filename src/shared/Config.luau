@@ -155,6 +155,7 @@ end
 Config.Themes = {
 	{
 		Name = "Grasland",
+		Key = "Grasland", -- Ordnername in ReplicatedStorage.Assets
 		Ground = Color3.fromRGB(96, 170, 72),
 		GroundMaterial = Enum.Material.Grass,
 		Path = Color3.fromRGB(150, 110, 70),
@@ -165,6 +166,7 @@ Config.Themes = {
 	},
 	{
 		Name = "Lavahöhle",
+		Key = "Lavahoehle", -- Ordnername in ReplicatedStorage.Assets
 		Ground = Color3.fromRGB(70, 30, 25),
 		GroundMaterial = Enum.Material.Basalt,
 		Path = Color3.fromRGB(255, 110, 30),
@@ -175,6 +177,7 @@ Config.Themes = {
 	},
 	{
 		Name = "Kerker",
+		Key = "Kerker", -- Ordnername in ReplicatedStorage.Assets
 		Ground = Color3.fromRGB(60, 70, 100),
 		GroundMaterial = Enum.Material.Slate,
 		Path = Color3.fromRGB(85, 95, 135),
@@ -185,6 +188,7 @@ Config.Themes = {
 	},
 	{
 		Name = "Schattenreich",
+		Key = "Schattenreich", -- Ordnername in ReplicatedStorage.Assets
 		Ground = Color3.fromRGB(40, 20, 60),
 		GroundMaterial = Enum.Material.Slate,
 		Path = Color3.fromRGB(120, 40, 180),
@@ -195,6 +199,7 @@ Config.Themes = {
 	},
 	{
 		Name = "Himmelsthron",
+		Key = "Himmelsthron", -- Ordnername in ReplicatedStorage.Assets
 		Ground = Color3.fromRGB(230, 220, 170),
 		GroundMaterial = Enum.Material.Marble,
 		Path = Color3.fromRGB(255, 230, 120),
