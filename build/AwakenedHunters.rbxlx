@@ -1,13 +1,30 @@
 <roblox version="4">
-  <Item class="ReplicatedStorage" referent="0">
+  <Item class="Lighting" referent="0">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <Color3 name="Ambient">
+        <R>0.7</R>
+        <G>0.7</G>
+        <B>0.7</B>
+      </Color3>
+      <float name="Brightness">2</float>
+      <bool name="GlobalShadows">false</bool>
+      <Color3 name="OutdoorAmbient">
+        <R>0.75</R>
+        <G>0.75</G>
+        <B>0.75</B>
+      </Color3>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="1">
     <Properties>
       <string name="Name">ReplicatedStorage</string>
     </Properties>
-    <Item class="Folder" referent="1">
+    <Item class="Folder" referent="2">
       <Properties>
         <string name="Name">Shared</string>
       </Properties>
-      <Item class="ModuleScript" referent="2">
+      <Item class="ModuleScript" referent="3">
         <Properties>
           <string name="Name">Config</string>
           <string name="Source"><![CDATA[--!nocheck
@@ -236,7 +253,7 @@ return Config
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="3">
+      <Item class="ModuleScript" referent="4">
         <Properties>
           <string name="Name">NumberFormat</string>
           <string name="Source"><![CDATA[--!nocheck
@@ -303,7 +320,7 @@ return NumberFormat
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="4">
+      <Item class="ModuleScript" referent="5">
         <Properties>
           <string name="Name">SkinData</string>
           <string name="Source"><![CDATA[--!nocheck
@@ -455,7 +472,7 @@ return {
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="5">
+      <Item class="ModuleScript" referent="6">
         <Properties>
           <string name="Name">SpriteData</string>
           <string name="Source"><![CDATA[--!nocheck
@@ -519,7 +536,7 @@ return SpriteData
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="6">
+      <Item class="ModuleScript" referent="7">
         <Properties>
           <string name="Name">Stats</string>
           <string name="Source"><![CDATA[--!nocheck
@@ -580,11 +597,11 @@ return Stats
       </Item>
     </Item>
   </Item>
-  <Item class="ServerScriptService" referent="7">
+  <Item class="ServerScriptService" referent="8">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Script" referent="8">
+    <Item class="Script" referent="9">
       <Properties>
         <string name="Name">GameServer</string>
         <token name="RunContext">0</token>
@@ -1193,7 +1210,7 @@ game:BindToClose(function()
 end)
 ]]></string>
       </Properties>
-      <Item class="ModuleScript" referent="9">
+      <Item class="ModuleScript" referent="10">
         <Properties>
           <string name="Name">Arena</string>
           <string name="Source"><![CDATA[--!nocheck
@@ -1525,7 +1542,7 @@ return Arena
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="10">
+      <Item class="ModuleScript" referent="11">
         <Properties>
           <string name="Name">DataService</string>
           <string name="Source"><![CDATA[--!nocheck
@@ -1627,7 +1644,7 @@ return DataService
 ]]></string>
         </Properties>
       </Item>
-      <Item class="ModuleScript" referent="11">
+      <Item class="ModuleScript" referent="12">
         <Properties>
           <string name="Name">Visuals</string>
           <string name="Source"><![CDATA[--!nocheck
@@ -1876,15 +1893,15 @@ return Visuals
       </Item>
     </Item>
   </Item>
-  <Item class="StarterPlayer" referent="12">
+  <Item class="StarterPlayer" referent="13">
     <Properties>
       <string name="Name">StarterPlayer</string>
     </Properties>
-    <Item class="StarterPlayerScripts" referent="13">
+    <Item class="StarterPlayerScripts" referent="14">
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="14">
+      <Item class="LocalScript" referent="15">
         <Properties>
           <string name="Name">GameClient</string>
           <string name="Source"><![CDATA[--!nocheck
@@ -1909,6 +1926,7 @@ local player = Players.LocalPlayer
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) -- verdeckt sonst die Menü-Knöpfe
 end)
 
 CameraController.Start()
@@ -1990,7 +2008,7 @@ task.spawn(function()
 end)
 ]]></string>
         </Properties>
-        <Item class="ModuleScript" referent="15">
+        <Item class="ModuleScript" referent="16">
           <Properties>
             <string name="Name">CameraController</string>
             <string name="Source"><![CDATA[--!nocheck
@@ -2094,7 +2112,7 @@ return CameraController
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="16">
+        <Item class="ModuleScript" referent="17">
           <Properties>
             <string name="Name">Effects</string>
             <string name="Source"><![CDATA[--!nocheck
@@ -2339,7 +2357,7 @@ return Effects
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="17">
+        <Item class="ModuleScript" referent="18">
           <Properties>
             <string name="Name">Hud</string>
             <string name="Source"><![CDATA[--!nocheck
@@ -2509,7 +2527,7 @@ local heroBox = make("Frame", {
 	BackgroundColor3 = DARK,
 	BackgroundTransparency = 0.25,
 	Position = UDim2.new(0, 10, 1, -96),
-	Size = UDim2.new(0.3, 0, 0, 86),
+	Size = UDim2.new(0.27, 0, 0, 86),
 	Parent = gui,
 }, { corner(10), stroke(ACCENT, 2) })
 local classLabel = label({
@@ -2532,7 +2550,7 @@ local _, expFill, expText = bar(heroBox, {
 local skillBar = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 1),
 	BackgroundTransparency = 1,
-	Position = UDim2.new(0.5, 0, 1, -12),
+	Position = UDim2.new(0.57, 0, 1, -12),
 	Size = UDim2.new(0.38, 0, 0, 58),
 	Parent = gui,
 }, {
@@ -3133,7 +3151,7 @@ return Hud
 ]]></string>
           </Properties>
         </Item>
-        <Item class="ModuleScript" referent="18">
+        <Item class="ModuleScript" referent="19">
           <Properties>
             <string name="Name">SpriteController</string>
             <string name="Source"><![CDATA[--!nocheck
@@ -3274,13 +3292,13 @@ return SpriteController
       </Item>
     </Item>
   </Item>
-  <Item class="Workspace" referent="19">
+  <Item class="Workspace" referent="20">
     <Properties>
       <string name="Name">Workspace</string>
       <bool name="NeedsPivotMigration">false</bool>
       <bool name="StreamingEnabled">false</bool>
     </Properties>
-    <Item class="SpawnLocation" referent="20">
+    <Item class="SpawnLocation" referent="21">
       <Properties>
         <string name="Name">Startplatte</string>
         <bool name="Anchored">true</bool>

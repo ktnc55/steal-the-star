@@ -40,6 +40,22 @@
           "Neutral": true
         }
       }
+    },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [
+          0.7,
+          0.7,
+          0.7
+        ],
+        "OutdoorAmbient": [
+          0.75,
+          0.75,
+          0.75
+        ],
+        "Brightness": 2,
+        "GlobalShadows": false
+      }
     }
   }
 }

@@ -7,6 +7,6 @@
 
 ## Offen
 1. Bilder bei Roblox hochladen und IDs in `src/shared/SpriteData.luau` eintragen
-2. Erster Test in Roblox Studio (bisher nur auf Schreibfehler geprüft)
+2. Erster Test in Roblox Studio am 22.12. ok: Kampf, Boss, Level, Upgrade- und Beschwörungs-Menü öffnen ohne Skript-Fehler. Noch ungetestet: Kaufen, Beschwören, Klassenaufstieg, Speichern, Sprites
 3. Gegner-Sprites: vollständiges Paket "Monsters Creatures Fantasy" nötig (bisher nur Update 1.3), Lizenz prüfen
 4. Pixel-Hintergründe suchen (CC0)

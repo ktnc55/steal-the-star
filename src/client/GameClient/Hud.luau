@@ -165,7 +165,7 @@ local heroBox = make("Frame", {
 	BackgroundColor3 = DARK,
 	BackgroundTransparency = 0.25,
 	Position = UDim2.new(0, 10, 1, -96),
-	Size = UDim2.new(0.3, 0, 0, 86),
+	Size = UDim2.new(0.27, 0, 0, 86),
 	Parent = gui,
 }, { corner(10), stroke(ACCENT, 2) })
 local classLabel = label({
@@ -188,7 +188,7 @@ local _, expFill, expText = bar(heroBox, {
 local skillBar = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 1),
 	BackgroundTransparency = 1,
-	Position = UDim2.new(0.5, 0, 1, -12),
+	Position = UDim2.new(0.57, 0, 1, -12),
 	Size = UDim2.new(0.38, 0, 0, 58),
 	Parent = gui,
 }, {

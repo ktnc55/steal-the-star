@@ -20,6 +20,7 @@ local player = Players.LocalPlayer
 pcall(function()
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) -- verdeckt sonst die Menü-Knöpfe
 end)
 
 CameraController.Start()
