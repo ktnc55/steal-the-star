@@ -13,6 +13,8 @@ local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
 local DataService = require(script.DataService)
 local Arena = require(script.Arena)
 local Visuals = require(script.Visuals)
+local Shop = require(script.Shop)
+local Ranking = require(script.Ranking)
 
 ---------------------------------------------------------------------
 -- Remotes
@@ -34,7 +36,13 @@ local NotifyEvent = remote("Notify")
 local UpgradeEvent = remote("Upgrade")
 local EquipEvent = remote("Equip")
 local AdvanceEvent = remote("Advance")
+local BuyEvent = remote("Buy")
+local HeroEvent = remote("Hero")
+local CollectEvent = remote("Collect")
+local MissionEvent = remote("Mission")
+local PlayersFunction = remote("Players", "RemoteFunction")
 local SummonFunction = remote("Summon", "RemoteFunction")
+local RankingFunction = remote("Ranking", "RemoteFunction")
 remotes.Parent = ReplicatedStorage
 
 ---------------------------------------------------------------------
@@ -46,14 +54,47 @@ local function notify(session, text, kind)
 	NotifyEvent:FireClient(session.Player, text, kind or "info")
 end
 
+-- angelegter mythischer Held, aber nur wenn er wirklich gekauft ist
+local function activeHero(session)
+	local key = session.Data.Hero
+	return session.Heroes[key] and key or nil
+end
+
 local function recompute(session)
-	session.Stats = Stats.Compute(session.Data)
+	session.Stats = Stats.Compute(session.Data, activeHero(session))
 	session.HeroHp = math.min(session.HeroHp or session.Stats.MaxHp, session.Stats.MaxHp)
 	session.Dirty = true
 end
 
+-- Fortschritt der täglichen Missionen; an einem neuen Tag (UTC) beginnt alles von vorn
+local function missions(session)
+	local m = session.Data.Missions
+	local today = math.floor(os.time() / 86400)
+	if m.Day ~= today then
+		m.Day, m.Progress, m.Claimed = today, {}, {}
+	end
+	return m
+end
+
+local function missionProgress(session, key, amount)
+	local m = missions(session)
+	m.Progress[key] = (m.Progress[key] or 0) + (amount or 1)
+end
+
+local function vipLevel(session)
+	local owned = 0
+	for _ in pairs(session.Passes) do
+		owned += 1
+	end
+	for _ in pairs(session.Heroes) do
+		owned += 1
+	end
+	return Config.VipLevel(owned)
+end
+
 local function sendState(session)
 	local d = session.Data
+	missions(session)
 	StateEvent:FireClient(session.Player, {
 		Data = d,
 		Stats = session.Stats,
@@ -62,6 +103,16 @@ local function sendState(session)
 		BossActive = session.BossActive,
 		BossTimeLeft = session.BossActive and math.max(session.BossEnd - os.clock(), 0) or 0,
 		ExpNeeded = Config.ExpToNext(d.Level),
+		Passes = session.Passes,
+		Heroes = session.Heroes,
+		Hero = activeHero(session),
+		GemsForSale = session.GemsForSale,
+		Vip = vipLevel(session),
+		Offline = d.OfflineGold > 0 and {
+			Gold = d.OfflineGold,
+			Seconds = d.OfflineSeconds,
+			PerHour = Config.GoldPerKill(d.Stage) * 1200 * Config.OfflineRate,
+		} or nil,
 	})
 end
 
@@ -111,6 +162,7 @@ local function spawnEnemy(session, isBoss)
 		Speed = isBoss and 5 or math.random(6, 9),
 		Phase = math.random() * 10,
 		Mesh = model:GetAttribute("Mesh") == true,
+		Sprite = model:GetAttribute("Sprite") == true,
 	})
 end
 
@@ -152,11 +204,13 @@ local function onEnemyKilled(session, enemy)
 	local d = session.Data
 	local stage = d.Stage
 	local mult = enemy.Boss and 10 or 1
-	d.Gold += Config.GoldPerKill(stage) * mult
-	addExp(session, Config.ExpPerKill(stage) * mult)
+	d.Gold += Config.GoldPerKill(stage) * mult * Shop.Mult(session, "Gold")
+	addExp(session, Config.ExpPerKill(stage) * mult * Shop.Mult(session, "Exp"))
 
+	missionProgress(session, enemy.Boss and "Bosses" or "Kills")
 	if enemy.Boss then
-		local gems = Config.BossGems(stage)
+		-- Edelsteine nur beim ersten Sieg über diesen Boss
+		local gems = stage >= d.MaxStage and Config.BossGems(stage) * Shop.Mult(session, "Gems") or 0
 		d.Gems += gems
 		d.Stage += 1
 		d.MaxStage = math.max(d.MaxStage, d.Stage)
@@ -164,7 +218,11 @@ local function onEnemyKilled(session, enemy)
 		session.Kills = 0
 		session.HeroHp = session.Stats.MaxHp
 		Arena.ApplyTheme(session.Arena, Config.ThemeIndex(d.Stage))
-		notify(session, "BOSS BESIEGT! +" .. gems .. " 💎  →  Stage " .. Config.StageLabel(d.Stage), "good")
+		notify(session, "BOSS BESIEGT!" .. (gems > 0 and " +" .. gems .. " 💎" or "") .. "  →  Stage " .. Config.StageLabel(d.Stage), "win")
+		if stage >= Config.FinalStage and not d.Finished then
+			d.Finished = true
+			notify(session, "🏆 SPIEL GESCHAFFT! Endboss besiegt! 🏆", "awaken")
+		end
 		clearEnemies(session)
 	else
 		session.Kills += 1
@@ -173,6 +231,9 @@ local function onEnemyKilled(session, enemy)
 end
 
 local function damageEnemy(session, enemy, amount, crit, hits)
+	if enemy.Boss then
+		amount *= session.Stats.BossDmg
+	end
 	enemy.Hp -= amount
 	table.insert(hits, {
 		Pos = Vector3.new(enemy.X, enemy.BaseY + enemy.Size / 2, session.Arena.Z),
@@ -192,6 +253,26 @@ local function rollDamage(stats, mult)
 		dmg *= stats.CritDmg
 	end
 	return dmg, crit
+end
+
+-- Besonderer Effekt der ausgerüsteten Waffe bei einem Grundangriff
+local function weaponPassive(session, px, hits)
+	local stats = session.Stats
+	local passive = stats.Passive
+	if not passive or math.random() * 100 >= passive.Chance then
+		return
+	end
+	if passive.Type == "Heal" then
+		session.HeroHp = math.min(stats.MaxHp, session.HeroHp + stats.MaxHp * passive.Value / 100)
+	else
+		for _, e in ipairs(session.Enemies) do
+			if math.abs(e.X - px) - e.Size / 2 <= Config.SplashRadius then
+				local dmg, crit = rollDamage(stats, passive.Value)
+				damageEnemy(session, e, dmg, crit, hits)
+			end
+		end
+		SkillFxEvent:FireClient(session.Player, { Id = passive.Fx, Pos = getRoot(session).Position })
+	end
 end
 
 ---------------------------------------------------------------------
@@ -226,12 +307,13 @@ local function tickSession(session, dt, now)
 	for _, e in ipairs(session.Enemies) do
 		local dx = px - e.X
 		local stopDist = e.Size / 2 + 1.5
-		if math.abs(dx) > stopDist then
+		if math.abs(dx) > stopDist + 0.05 then -- kleiner Spielraum wegen Rundungsfehlern
 			e.X += math.sign(dx) * math.min(e.Speed * dt, math.abs(dx) - stopDist)
 		else
 			touching += e.Boss and 5 or 1
 		end
-		local bob = math.abs(math.sin(now * 6 + e.Phase)) * 0.6
+		-- Sprites hüpfen schon in ihrer Animation
+		local bob = e.Sprite and 0 or math.abs(math.sin(now * 6 + e.Phase)) * 0.6
 		local pos = Vector3.new(e.X, e.BaseY + bob, arena.Z)
 		local look = Vector3.new(math.sign(dx) ~= 0 and math.sign(dx) or -1, 0, -0.9)
 		local cf = CFrame.lookAt(pos, pos + look)
@@ -255,6 +337,7 @@ local function tickSession(session, dt, now)
 		if target then
 			local dmg, crit = rollDamage(stats, 1)
 			damageEnemy(session, target, dmg, crit, hits)
+			weaponPassive(session, px, hits)
 			session.NextAttack = now + stats.AtkInterval
 			SkillFxEvent:FireClient(session.Player, {
 				Id = "basic",
@@ -276,14 +359,16 @@ local function tickSession(session, dt, now)
 			end
 			if #targets > 0 then
 				for _, e in ipairs(targets) do
-					local dmg, crit = rollDamage(stats, skill.Mult)
+					local dmg, crit = rollDamage(stats, skill.Mult * stats.SkillDmg)
 					damageEnemy(session, e, dmg, crit, hits)
 				end
-				session.SkillReady[skillId] = now + skill.Cooldown
+				local cooldown = skill.Cooldown * stats.SkillCd
+				session.SkillReady[skillId] = now + cooldown
+				missionProgress(session, "Skills")
 				SkillFxEvent:FireClient(session.Player, {
 					Id = skillId,
 					Pos = root.Position,
-					Cooldown = skill.Cooldown,
+					Cooldown = cooldown,
 				})
 				break -- höchstens ein Skill pro Tick, sieht besser aus
 			end
@@ -318,7 +403,15 @@ local function tickSession(session, dt, now)
 		session.HeroHp -= Config.EnemyAtk(session.Data.Stage) * touching
 		session.Dirty = true
 		if session.HeroHp <= 0 then
-			failStage(session, "💀 Besiegt! Werde stärker und versuch es nochmal.")
+			local d = session.Data
+			if session.Kills == 0 and not session.BossActive and d.Stage > 1 then
+				-- viel zu schwer: eine Stage zurück, damit man nicht feststeckt
+				d.Stage -= 1
+				Arena.ApplyTheme(session.Arena, Config.ThemeIndex(d.Stage))
+				failStage(session, "💀 Zu stark! Zurück zu Stage " .. Config.StageLabel(d.Stage))
+			else
+				failStage(session, "💀 Besiegt! Werde stärker und versuch es nochmal.")
+			end
 			return
 		end
 	end
@@ -374,6 +467,7 @@ UpgradeEvent.OnServerEvent:Connect(function(player, stat)
 	end
 	d.Gold -= cost
 	d.Upgrades[stat] = level + 1
+	missionProgress(session, "Upgrades")
 	local oldMax = session.Stats.MaxHp
 	recompute(session)
 	if stat == "Hp" then
@@ -431,6 +525,7 @@ SummonFunction.OnServerInvoke = function(player, count)
 		table.insert(results, id)
 	end
 	d.TotalSummons += count
+	missionProgress(session, "Summons", count)
 
 	-- automatisch die stärkste Waffe ausrüsten
 	local bestId, bestPower = d.Equipped, weaponPower(d.Equipped, d.Weapons[d.Equipped] or 0)
@@ -478,7 +573,7 @@ AdvanceEvent.OnServerEvent:Connect(function(player)
 	d.Class += 1
 	recompute(session)
 	session.HeroHp = session.Stats.MaxHp
-	Visuals.UpdateAura(player.Character, d.Class)
+	Visuals.UpdateAura(player.Character, d.Class, activeHero(session))
 	Visuals.ApplySkin(player.Character, d.Class)
 	local root = getRoot(session)
 	SkillFxEvent:FireClient(player, {
@@ -488,6 +583,126 @@ AdvanceEvent.OnServerEvent:Connect(function(player)
 	})
 	notify(session, "KLASSENAUFSTIEG: " .. nextClass.Name .. "!", "awaken")
 end)
+
+CollectEvent.OnServerEvent:Connect(function(player)
+	local session = sessions[player]
+	if not session or session.Data.OfflineGold <= 0 then
+		return
+	end
+	local d = session.Data
+	local gold = d.OfflineGold
+	d.Gold += gold
+	d.OfflineGold, d.OfflineSeconds = 0, 0
+	notify(session, "+" .. NumberFormat.Short(gold) .. " Gold", "good")
+end)
+
+---------------------------------------------------------------------
+-- Shop
+---------------------------------------------------------------------
+Shop.Start(function(player)
+	return sessions[player]
+end, function(session, text)
+	notify(session, "Danke! " .. text, "awaken")
+end, function(session)
+	-- Held gewechselt, gekauft oder beim Beitreten geladen
+	local before = session.HeroHp / session.Stats.MaxHp
+	recompute(session)
+	session.HeroHp = before * session.Stats.MaxHp
+	Visuals.UpdateAura(session.Player.Character, session.Data.Class, activeHero(session))
+end)
+
+-- Held anlegen; nochmal klicken legt ihn ab
+HeroEvent.OnServerEvent:Connect(function(player, key)
+	local session = sessions[player]
+	if not session or type(key) ~= "string" or not session.Heroes[key] or rateLimited(session, "hero", 0.3) then
+		return
+	end
+	session.Data.Hero = session.Data.Hero ~= key and key or ""
+	Shop.HeroChanged(session)
+end)
+
+BuyEvent.OnServerEvent:Connect(function(player, kind, key)
+	local session = sessions[player]
+	if not session or type(kind) ~= "string" or (type(key) ~= "string" and type(key) ~= "number") then
+		return
+	end
+	if not rateLimited(session, "buy", 0.5) then
+		Shop.Buy(session, kind, key)
+	end
+end)
+
+---------------------------------------------------------------------
+-- Missionen einsammeln (index 1 bis n, "Bonus" = alle geschafft)
+---------------------------------------------------------------------
+MissionEvent.OnServerEvent:Connect(function(player, index)
+	local session = sessions[player]
+	if not session or rateLimited(session, "mission", 0.2) then
+		return
+	end
+	local m = missions(session)
+	local gems
+	if index == "Bonus" then
+		for _, mission in ipairs(Config.Missions) do
+			if not m.Claimed[mission.Key] then
+				return
+			end
+		end
+		gems = Config.MissionBonus
+	else
+		local mission = type(index) == "number" and Config.Missions[index]
+		if not mission or (m.Progress[mission.Key] or 0) < mission.Goal then
+			return
+		end
+		index, gems = mission.Key, mission.Gems
+	end
+	if m.Claimed[index] then
+		return
+	end
+	m.Claimed[index] = true
+	session.Data.Gems += gems
+	notify(session, "Mission geschafft: +" .. gems .. " Edelsteine", "good")
+end)
+
+---------------------------------------------------------------------
+-- Spieler auf diesem Server
+---------------------------------------------------------------------
+PlayersFunction.OnServerInvoke = function(player)
+	local session = sessions[player]
+	if not session or rateLimited(session, "players", 0.5) then
+		return nil
+	end
+	local result = {}
+	for p, other in pairs(sessions) do
+		table.insert(result, {
+			Name = p.Name,
+			Level = other.Data.Level,
+			Power = other.Stats.Power,
+			Class = other.Data.Class,
+			Hero = activeHero(other),
+			Vip = vipLevel(other),
+			Me = p == player,
+		})
+	end
+	table.sort(result, function(a, b)
+		return a.Power > b.Power
+	end)
+	return result
+end
+
+---------------------------------------------------------------------
+-- Rangliste
+---------------------------------------------------------------------
+Ranking.Start(function()
+	return sessions
+end)
+
+RankingFunction.OnServerInvoke = function(player)
+	local session = sessions[player]
+	if not session or rateLimited(session, "ranking", 0.5) then
+		return nil
+	end
+	return Ranking.Get(player)
+end
 
 ---------------------------------------------------------------------
 -- Beitreten / Verlassen
@@ -511,7 +726,7 @@ local function setupCharacter(session, character)
 	character:PivotTo(Arena.SpawnPosition(session.Arena))
 	Visuals.ApplySkin(character, session.Data.Class)
 	Visuals.UpdateWeapon(character, session.Data.Equipped)
-	Visuals.UpdateAura(character, session.Data.Class)
+	Visuals.UpdateAura(character, session.Data.Class, activeHero(session))
 end
 
 local function onPlayerAdded(player)
@@ -535,22 +750,22 @@ local function onPlayerAdded(player)
 		NextStateSend = 0,
 		SkillReady = {},
 		Cooldowns = {},
+		Passes = {}, -- [Schlüssel aus Config.Passes] = true
+		Heroes = {}, -- [Schlüssel aus Config.Heroes] = true
+		GemsForSale = false,
 	}
 	recompute(session)
 	session.HeroHp = session.Stats.MaxHp
 	Arena.ApplyTheme(session.Arena, Config.ThemeIndex(data.Stage))
 	sessions[player] = session
+	task.spawn(Shop.Load, session)
 
 	-- Offline-Belohnung
 	local away = math.min(os.time() - (data.LastOnline or os.time()), Config.OfflineMaxSeconds)
 	if away > 60 then
-		local gold = Config.GoldPerKill(data.Stage) * (away / 3) * 0.5
-		data.Gold += gold
-		task.delay(3, function()
-			if sessions[player] then
-				notify(session, "Offline-Belohnung: +" .. NumberFormat.Short(gold) .. " 💰", "good")
-			end
-		end)
+		local gold = Config.GoldPerKill(data.Stage) * (away / 3) * Config.OfflineRate
+		data.OfflineGold += gold -- wird im Fenster "Willkommen zurück" eingesammelt
+		data.OfflineSeconds += away
 	end
 
 	if not canSave then
@@ -569,6 +784,11 @@ local function onPlayerAdded(player)
 	end
 end
 
+local function saveSession(session)
+	DataService.Save(session.Player, session.Data, session.CanSave)
+	Ranking.Submit(session)
+end
+
 local function onPlayerRemoving(player)
 	local session = sessions[player]
 	if not session then
@@ -577,7 +797,8 @@ local function onPlayerRemoving(player)
 	sessions[player] = nil
 	clearEnemies(session)
 	Arena.Destroy(session.Arena)
-	DataService.Save(player, session.Data, session.CanSave)
+	saveSession(session)
+	Ranking.Forget(player)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -590,14 +811,14 @@ end
 task.spawn(function()
 	while true do
 		task.wait(60)
-		for player, session in pairs(sessions) do
-			task.spawn(DataService.Save, player, session.Data, session.CanSave)
+		for _, session in pairs(sessions) do
+			task.spawn(saveSession, session)
 		end
 	end
 end)
 
 game:BindToClose(function()
-	for player, session in pairs(sessions) do
-		DataService.Save(player, session.Data, session.CanSave)
+	for _, session in pairs(sessions) do
+		saveSession(session)
 	end
 end)

@@ -20,14 +20,7 @@
     <Properties>
       <string name="Name">ReplicatedStorage</string>
     </Properties>
-    <Item class="Folder" referent="2">
-      <Properties>
-        <string name="Name">Shared</string>
-      </Properties>
-      <Item class="ModuleScript" referent="3">
-        <Properties>
-          <string name="Name">Config</string>
-          <string name="Source"><![CDATA[--!nocheck
+    <Item class="Folder" referent="Shared"><Properties><string name="Name">Shared</string></Properties><Item class="ModuleScript" referent="Shared_Config"><Properties><string name="Name">Config</string><string name="Source"><![CDATA[--!nocheck
 -- Spiel-Konfiguration: alle Zahlen, Klassen, Skills, Waffen und Welten.
 -- Hier kannst du das Balancing anpassen, ohne den restlichen Code anzufassen.
 
@@ -46,7 +39,9 @@ Config.StartGems = 300
 Config.SummonCost1 = 50
 Config.SummonCost10 = 450
 Config.OfflineMaxSeconds = 8 * 3600
+Config.OfflineRate = 0.15 -- Anteil vom normalen Gold, solange man weg ist
 Config.MaxLevel = 300
+Config.FinalStage = 100 -- Endboss (10-10), danach geht es endlos weiter
 
 -- Arena (jeder Spieler bekommt seine eigene Bahn)
 Config.ArenaLength = 400
@@ -61,16 +56,28 @@ function Config.ExpToNext(level)
 	return 20 * 1.15 ^ (level - 1)
 end
 
-function Config.EnemyHp(stage)
-	return 25 * 1.22 ^ (stage - 1)
+-- Spieltempo: ohne Käufe ca. 30 Stunden, mit Pässen und Edelsteinen ca. 6, mit mythischem Helden ca. 2-3 Stunden bis zum Endboss.
+-- Nach Änderungen hier (oder bei Klassen, Waffen, Upgrades) mit tools/simulate_balance.py nachmessen!
+-- Wachstum je Stage, ein Wert pro Welt (danach gilt der letzte)
+local HP_GROWTH = { 1.645, 1.578, 1.513, 1.451, 1.391, 1.334, 1.279, 1.227, 1.176, 1.128 }
+local ATK_GROWTH = { 1.306, 1.288, 1.269, 1.251, 1.233, 1.216, 1.199, 1.181, 1.165, 1.148 }
+
+local function curve(base, growth)
+	local values = { base }
+	return function(stage)
+		for s = #values + 1, stage do
+			local world = math.min(math.floor((s - 2) / 10) + 1, #growth)
+			values[s] = values[s - 1] * growth[world]
+		end
+		return values[stage]
+	end
 end
 
-function Config.EnemyAtk(stage)
-	return 4 * 1.17 ^ (stage - 1)
-end
+Config.EnemyHp = curve(25, HP_GROWTH)
+Config.EnemyAtk = curve(4, ATK_GROWTH)
 
 function Config.GoldPerKill(stage)
-	return 6 * 1.18 ^ (stage - 1)
+	return 6 * 1.15 ^ (stage - 1)
 end
 
 function Config.ExpPerKill(stage)
@@ -84,6 +91,7 @@ end
 ---------------------------------------------------------------------
 -- Upgrades (kosten Gold)
 ---------------------------------------------------------------------
+Config.UpgradePower = 1.06 -- ATK/HP-Faktor je Upgrade-Stufe
 Config.UpgradeOrder = { "Atk", "Hp", "CritChance", "CritDmg", "AtkSpeed" }
 
 Config.Upgrades = {
@@ -117,12 +125,12 @@ Config.Skills = {
 ---------------------------------------------------------------------
 Config.Classes = {
 	{ Name = "Novize-Jäger", Level = 1, Cost = 0, AtkMult = 1, HpMult = 1, Skill = "slash", Aura = nil },
-	{ Name = "Klingenläufer", Level = 10, Cost = 1e3, AtkMult = 3, HpMult = 2, Skill = "whirl", Aura = Color3.fromRGB(80, 230, 255) },
-	{ Name = "Sturmjäger", Level = 25, Cost = 3e4, AtkMult = 12, HpMult = 6, Skill = "thunder", Aura = Color3.fromRGB(255, 240, 80) },
-	{ Name = "Schattenschnitter", Level = 45, Cost = 2e6, AtkMult = 60, HpMult = 25, Skill = "rift", Aura = Color3.fromRGB(170, 70, 255) },
-	{ Name = "Flammenherrscher", Level = 70, Cost = 5e8, AtkMult = 400, HpMult = 120, Skill = "inferno", Aura = Color3.fromRGB(255, 120, 30) },
-	{ Name = "Sternenklinge", Level = 100, Cost = 1e12, AtkMult = 4000, HpMult = 1000, Skill = "starfall", Aura = Color3.fromRGB(150, 200, 255) },
-	{ Name = "Leerenkaiser", Level = 150, Cost = 1e17, AtkMult = 80000, HpMult = 15000, Skill = "void", Aura = Color3.fromRGB(200, 20, 60) },
+	{ Name = "Klingenläufer", Level = 12, Cost = 1e3, AtkMult = 2.5, HpMult = 2.5, Skill = "whirl", Aura = Color3.fromRGB(80, 230, 255) },
+	{ Name = "Sturmjäger", Level = 27, Cost = 2e4, AtkMult = 6, HpMult = 6, Skill = "thunder", Aura = Color3.fromRGB(255, 240, 80) },
+	{ Name = "Schattenschnitter", Level = 44, Cost = 2e5, AtkMult = 15, HpMult = 15, Skill = "rift", Aura = Color3.fromRGB(170, 70, 255) },
+	{ Name = "Flammenherrscher", Level = 60, Cost = 2e6, AtkMult = 40, HpMult = 40, Skill = "inferno", Aura = Color3.fromRGB(255, 120, 30) },
+	{ Name = "Sternenklinge", Level = 76, Cost = 2e7, AtkMult = 100, HpMult = 100, Skill = "starfall", Aura = Color3.fromRGB(150, 200, 255) },
+	{ Name = "Leerenkaiser", Level = 92, Cost = 2e8, AtkMult = 250, HpMult = 250, Skill = "void", Aura = Color3.fromRGB(200, 20, 60) },
 }
 
 -- Alle Skills, die eine Klasse (inkl. vorheriger Klassen) besitzt
@@ -150,25 +158,53 @@ Config.Rarities = {
 
 -- Equip = ATK-Bonus in %, wenn ausgerüstet
 -- Own   = ATK-Bonus in %, nur weil man die Waffe besitzt (zählt für alle Waffen)
+-- Buffs in %, Passive = besonderer Effekt bei Grundangriffen; beides zählt nur für die ausgerüstete Waffe
+--   Heal: heilt Value % der max. HP   Splash: Chance %, trifft alle Gegner in der Nähe mit ATK x Value
 Config.Weapons = {
-	rusty = { Name = "Rostiges Schwert", Rarity = "Common", Equip = 20, Own = 2, Length = 3.5 },
-	dagger = { Name = "Eisendolch", Rarity = "Common", Equip = 30, Own = 3, Length = 2.5 },
-	spear = { Name = "Holzspeer", Rarity = "Common", Equip = 40, Own = 4, Length = 5 },
-	steel = { Name = "Stahlklinge", Rarity = "Uncommon", Equip = 120, Own = 10, Length = 4 },
-	axe = { Name = "Jägerbeil", Rarity = "Uncommon", Equip = 160, Own = 14, Length = 3.5 },
-	silver = { Name = "Silberspeer", Rarity = "Uncommon", Equip = 200, Own = 18, Length = 5.5 },
-	frost = { Name = "Frostzahn", Rarity = "Rare", Equip = 600, Own = 50, Length = 4.5 },
-	ember = { Name = "Glutklinge", Rarity = "Rare", Equip = 800, Own = 65, Length = 4.5 },
-	storm = { Name = "Sturmlanze", Rarity = "Rare", Equip = 1000, Own = 80, Length = 6 },
-	bloodmoon = { Name = "Blutmond-Sense", Rarity = "Epic", Equip = 5000, Own = 300, Length = 6 },
-	thunderfang = { Name = "Donnerfang", Rarity = "Epic", Equip = 7000, Own = 420, Length = 5 },
-	ghost = { Name = "Geisterklinge", Rarity = "Epic", Equip = 9000, Own = 550, Length = 5.5 },
-	dragon = { Name = "Drachenseele", Rarity = "Legendary", Equip = 60000, Own = 2500, Length = 6.5 },
-	starbreaker = { Name = "Sternenbrecher", Rarity = "Legendary", Equip = 90000, Own = 3500, Length = 7 },
-	hellfire = { Name = "Höllenfeuer-Katana", Rarity = "Legendary", Equip = 120000, Own = 5000, Length = 6 },
-	voidfang = { Name = "Leerenfang", Rarity = "Mythic", Equip = 1000000, Own = 40000, Length = 8 },
-	eternity = { Name = "Ewigkeitsklinge", Rarity = "Mythic", Equip = 1500000, Own = 60000, Length = 8.5 },
+	rusty = { Name = "Rostiges Schwert", Rarity = "Common", Equip = 10, Own = 1, Length = 3.5, Buffs = {} },
+	dagger = { Name = "Eisendolch", Rarity = "Common", Equip = 15, Own = 1.5, Length = 2.5, Buffs = { Crit = 2 } },
+	spear = { Name = "Holzspeer", Rarity = "Common", Equip = 20, Own = 2, Length = 5, Buffs = { Hp = 5 } },
+	steel = { Name = "Stahlklinge", Rarity = "Uncommon", Equip = 35, Own = 3, Length = 4, Buffs = { Hp = 10 } },
+	axe = { Name = "Jägerbeil", Rarity = "Uncommon", Equip = 45, Own = 4, Length = 3.5, Buffs = { CritDmg = 15 } },
+	silver = { Name = "Silberspeer", Rarity = "Uncommon", Equip = 55, Own = 5, Length = 5.5, Buffs = { Boss = 8 } },
+	frost = { Name = "Frostzahn", Rarity = "Rare", Equip = 80, Own = 7, Length = 4.5, Buffs = { Skill = 12, Hp = 10 } },
+	ember = { Name = "Glutklinge", Rarity = "Rare", Equip = 95, Own = 8, Length = 4.5, Buffs = { CritDmg = 25, Crit = 3 } },
+	storm = { Name = "Sturmlanze", Rarity = "Rare", Equip = 110, Own = 9, Length = 6, Buffs = { Skill = 15, Boss = 8 } },
+	bloodmoon = { Name = "Blutmond-Sense", Rarity = "Epic", Equip = 160, Own = 14, Length = 6, Buffs = { Hp = 20, CritDmg = 25 },
+		Passive = { Name = "Blutdurst", Type = "Heal", Chance = 100, Value = 1.5 },
+	},
+	thunderfang = { Name = "Donnerfang", Rarity = "Epic", Equip = 190, Own = 16, Length = 5, Buffs = { Crit = 6, Skill = 18 },
+		Passive = { Name = "Kettenblitz", Type = "Splash", Chance = 20, Value = 2, Fx = "thunder" },
+	},
+	ghost = { Name = "Geisterklinge", Rarity = "Epic", Equip = 220, Own = 18, Length = 5.5, Buffs = { CritDmg = 35, Boss = 12 },
+		Passive = { Name = "Seelenraub", Type = "Heal", Chance = 100, Value = 2 },
+	},
+	dragon = { Name = "Drachenseele", Rarity = "Legendary", Equip = 350, Own = 30, Length = 6.5, Buffs = { Skill = 30, Hp = 25, Boss = 15 },
+		Passive = { Name = "Drachenatem", Type = "Splash", Chance = 25, Value = 3, Fx = "inferno" },
+	},
+	starbreaker = { Name = "Sternenbrecher", Rarity = "Legendary", Equip = 400, Own = 34, Length = 7, Buffs = { Boss = 35, CritDmg = 40, Hp = 20 },
+		Passive = { Name = "Sternenregen", Type = "Splash", Chance = 25, Value = 3, Fx = "starfall" },
+	},
+	hellfire = { Name = "Höllenfeuer-Katana", Rarity = "Legendary", Equip = 450, Own = 38, Length = 6, Buffs = { Crit = 10, CritDmg = 60, Skill = 20 },
+		Passive = { Name = "Höllenglut", Type = "Splash", Chance = 30, Value = 3, Fx = "inferno" },
+	},
+	voidfang = { Name = "Leerenfang", Rarity = "Mythic", Equip = 700, Own = 60, Length = 8, Buffs = { Skill = 50, Boss = 35, CritDmg = 50 },
+		Passive = { Name = "Leerenriss", Type = "Splash", Chance = 35, Value = 4, Fx = "rift" },
+	},
+	eternity = { Name = "Ewigkeitsklinge", Rarity = "Mythic", Equip = 850, Own = 75, Length = 8.5, Buffs = { Crit = 15, CritDmg = 80, Boss = 40, Hp = 40 },
+		Passive = { Name = "Ewige Klinge", Type = "Splash", Chance = 40, Value = 4, Fx = "starfall" },
+	},
 }
+
+Config.BuffOrder = { "Crit", "CritDmg", "Skill", "Boss", "Hp" }
+Config.BuffNames = {
+	Crit = "Krit-Chance",
+	CritDmg = "Krit-Schaden",
+	Skill = "Skill-Schaden",
+	Boss = "Schaden an Bossen",
+	Hp = "Leben",
+}
+Config.SplashRadius = 16
 
 -- Duplikate erhöhen das Waffenlevel: +50 % Effekt pro zusätzlicher Kopie
 function Config.WeaponMult(copies)
@@ -178,6 +214,55 @@ function Config.WeaponMult(copies)
 	return 1 + 0.5 * (copies - 1)
 end
 
+---------------------------------------------------------------------
+-- Tägliche Missionen (neu um 0 Uhr UTC), Belohnung in Edelsteinen
+---------------------------------------------------------------------
+Config.Missions = {
+	{ Key = "Kills", Name = "Besiege Gegner", Rank = "Einfach", Goal = 200, Gems = 15, Icon = "Kills" },
+	{ Key = "Upgrades", Name = "Kaufe Upgrades", Rank = "Einfach", Goal = 30, Gems = 15, Icon = "Upgrade" },
+	{ Key = "Bosses", Name = "Besiege Bosse", Rank = "Mittel", Goal = 10, Gems = 20, Icon = "Boss" },
+	{ Key = "Summons", Name = "Beschwöre Waffen", Rank = "Mittel", Goal = 10, Gems = 20, Icon = "Summon" },
+	{ Key = "Skills", Name = "Setze Skills ein", Rank = "Schwer", Goal = 500, Gems = 30, Icon = "thunder" },
+}
+Config.MissionBonus = 50 -- wenn alle Missionen eingesammelt sind
+
+-- VIP-Stufe nach Anzahl gekaufter Pässe und Helden (nur Anzeige)
+Config.VipSteps = { 1, 3, 6 }
+function Config.VipLevel(owned)
+	local level = 0
+	for i, need in ipairs(Config.VipSteps) do
+		if owned >= need then
+			level = i
+		end
+	end
+	return level
+end
+
+---------------------------------------------------------------------
+-- Shop (Robux)
+-- >>> HIER DIE IDs EINTRAGEN <<< (create.roblox.com > Awakened Hunters > Monetarisierung)
+-- Bei Id = 0 kann man den Artikel nur in Roblox Studio testen (kostenlos), im echten Spiel steht "Bald".
+-- Den Preis legst du auf der Roblox-Seite fest, "Vorschlag" ist nur eine Notiz.
+---------------------------------------------------------------------
+Config.PassOrder = { "Gold", "Exp", "Gems" }
+Config.Passes = {
+	Gold = { Id = 2130265198, Name = "2x Gold", Icon = "💰", Info = "Für immer doppeltes Gold", Mult = 2, Vorschlag = 199 },
+	Exp = { Id = 2129434772, Name = "2x EXP", Icon = "⭐", Info = "Für immer doppelte Erfahrung", Mult = 2, Vorschlag = 199 },
+	Gems = { Id = 2132538893, Name = "2x Edelsteine", Icon = "💎", Info = "Für immer doppelte Boss-Edelsteine", Mult = 2, Vorschlag = 299 },
+}
+-- Mythische Helden (Pässe): eigenes Aussehen und starker Buff, solange der Held angelegt ist.
+-- Atk/Hp = Faktor, SkillCd = Faktor auf die Skill-Abklingzeit (0.5 = doppelt so oft)
+Config.HeroOrder = { "Fire", "Crystal", "Tide" }
+Config.Heroes = {
+	Fire = { Id = 2131698848, Name = "Ignar, der Höllenritter", Info = "Angriff x3 · Leben x2", Atk = 3, Hp = 2, SkillCd = 1, Color = Color3.fromRGB(255, 90, 30), Vorschlag = 639 },
+	Crystal = { Id = 2129657179, Name = "Korund, der Kristallkoloss", Info = "Angriff x2 · Leben x6", Atk = 2, Hp = 6, SkillCd = 1, Color = Color3.fromRGB(90, 230, 190), Vorschlag = 559 },
+	Tide = { Id = 2132352787, Name = "Nerida, die Gezeitenkönigin", Info = "Angriff x2 · Leben x2 · Skills doppelt so oft", Atk = 2, Hp = 2, SkillCd = 0.5, Color = Color3.fromRGB(70, 140, 255), Vorschlag = 719 },
+}
+Config.GemPacks = {
+	{ Id = 3750043329, Name = "Beutel", Gems = 500, Vorschlag = 99 },
+	{ Id = 3750043524, Name = "Truhe", Gems = 1000, Vorschlag = 179 },
+	{ Id = 3750043779, Name = "Drachenschatz", Gems = 2500, Vorschlag = 399 },
+}
 ---------------------------------------------------------------------
 -- Welten (wechseln alle 10 Stages)
 ---------------------------------------------------------------------
@@ -250,13 +335,7 @@ function Config.StageLabel(stage)
 end
 
 return Config
-]]></string>
-        </Properties>
-      </Item>
-      <Item class="ModuleScript" referent="4">
-        <Properties>
-          <string name="Name">NumberFormat</string>
-          <string name="Source"><![CDATA[--!nocheck
+]]></string></Properties></Item><Item class="ModuleScript" referent="Shared_NumberFormat"><Properties><string name="Name">NumberFormat</string><string name="Source"><![CDATA[--!nocheck
 -- Formatiert riesige Zahlen im Idle-Stil: 1.23K, 4.56M, 7.89B, 1.00T, 2.50aa, 9.99ab ...
 
 local NumberFormat = {}
@@ -317,13 +396,7 @@ function NumberFormat.Percent(n)
 end
 
 return NumberFormat
-]]></string>
-        </Properties>
-      </Item>
-      <Item class="ModuleScript" referent="5">
-        <Properties>
-          <string name="Name">SkinData</string>
-          <string name="Source"><![CDATA[--!nocheck
+]]></string></Properties></Item><Item class="ModuleScript" referent="Shared_SkinData"><Properties><string name="Name">SkinData</string><string name="Source"><![CDATA[--!nocheck
 -- AUTOMATISCH ERZEUGT von blender/build_hunters.py – nicht von Hand ändern.
 -- Größe und Versatz jedes Skin-Teils relativ zum passenden R15-Körperteil (in Studs).
 
@@ -469,26 +542,20 @@ return {
 		},
 	},
 }
-]]></string>
-        </Properties>
-      </Item>
-      <Item class="ModuleScript" referent="6">
-        <Properties>
-          <string name="Name">SpriteData</string>
-          <string name="Source"><![CDATA[--!nocheck
+]]></string></Properties></Item><Item class="ModuleScript" referent="Shared_SpriteData"><Properties><string name="Name">SpriteData</string><string name="Source"><![CDATA[--!nocheck
 -- 2D-Pixel-Sprites der 7 Klassen.
 -- Grafiken: LuizMelo (itch.io), Lizenz CC0. Umgefärbt und zusammengesetzt mit tools/build_sprites.py (liegt auf dem PC im Ordner AwakenedHunters).
 --
 -- >>> HIER DIE BILD-IDs EINTRAGEN (nach dem Hochladen in Roblox Studio) <<<
 -- Beispiel: Class1 = 1234567890,   Solange 0 eingetragen ist, wird der normale Avatar gezeigt.
 local ImageIds = {
-	Class1 = 0, -- Novize-Jäger
-	Class2 = 0, -- Klingenläufer
-	Class3 = 0, -- Sturmjäger
-	Class4 = 0, -- Schattenschnitter
-	Class5 = 0, -- Flammenherrscher
-	Class6 = 0, -- Sternenklinge
-	Class7 = 0, -- Leerenkaiser
+	Class1 = 121095096071778, -- Novize-Jäger
+	Class2 = 124151648995464, -- Klingenläufer
+	Class3 = 88821570359347, -- Sturmjäger
+	Class4 = 121884669141661, -- Schattenschnitter
+	Class5 = 110512348272506, -- Flammenherrscher
+	Class6 = 125846687204686, -- Sternenklinge
+	Class7 = 92167364823982, -- Leerenkaiser
 }
 
 -- Reihenfolge der Animationen: Idle, Run, Attack1, Attack2, Hit
@@ -520,7 +587,110 @@ local Sheets = {
 	Class7 = sheet(127, 84, 8, 68, 82, 48, { 10, 8, 7, 9, 3 }), -- steht gebückt, daher bodyH etwas größer
 }
 
+---------------------------------------------------------------------
+-- Mythische Helden: "Elementals" von chierit (chierit.itch.io), Lizenz CC BY 4.0, neu zusammengesetzt.
+-- Tabelle und Bilder erzeugt mit tools/build_mythic_sprites.py. Bei 0 wird die normale Klasse gezeigt.
+---------------------------------------------------------------------
+local MythicImageIds = {
+	Fire = 86619985911435, -- Mythic_Fire.png
+	Crystal = 128599596127015, -- Mythic_Crystal.png
+	Tide = 93033414663999, -- Mythic_Tide.png
+}
+
+-- je Bild: x, y, Breite, Höhe, Mitte der Figur, Füße (Pixel)
+local MythicSheets = {
+	Fire = {
+		StudsPerPixel = 0.1591,
+		Anims = {
+			Idle = { { 0, 0, 60, 44, 44, 44 }, { 62, 0, 60, 44, 44, 44 }, { 124, 0, 60, 44, 44, 44 }, { 186, 0, 60, 44, 44, 44 }, { 248, 0, 60, 44, 44, 44 }, { 310, 0, 60, 43, 44, 43 }, { 372, 0, 60, 43, 44, 43 }, { 434, 0, 60, 43, 44, 43 } },
+			Run = { { 496, 0, 58, 44, 43, 44 }, { 556, 0, 62, 43, 42, 45 }, { 620, 0, 60, 44, 41, 44 }, { 682, 0, 57, 43, 42, 43 }, { 741, 0, 58, 44, 43, 44 }, { 801, 0, 58, 43, 43, 45 }, { 861, 0, 58, 44, 43, 44 }, { 921, 0, 58, 43, 43, 43 } },
+			Attack1 = { { 0, 46, 51, 41, 35, 41 }, { 53, 46, 45, 43, 33, 43 }, { 100, 46, 41, 48, 25, 48 }, { 143, 46, 48, 60, 26, 60 }, { 193, 46, 94, 83, 26, 83 }, { 289, 46, 73, 81, 6, 81 }, { 364, 46, 72, 73, 6, 73 }, { 438, 46, 70, 38, 6, 38 }, { 510, 46, 57, 43, 14, 43 }, { 569, 46, 33, 44, 17, 44 }, { 604, 46, 60, 44, 44, 44 } },
+			Attack2 = { { 666, 46, 58, 45, 42, 45 }, { 726, 46, 55, 68, 15, 68 }, { 783, 46, 75, 82, 15, 82 }, { 860, 46, 83, 89, 15, 89 }, { 0, 137, 99, 102, 15, 102 }, { 101, 137, 86, 92, 15, 92 }, { 189, 137, 91, 88, 15, 88 }, { 282, 137, 95, 91, 15, 91 }, { 379, 137, 83, 87, 29, 87 }, { 464, 137, 81, 93, 26, 93 }, { 547, 137, 93, 99, 38, 99 }, { 642, 137, 120, 91, 14, 90 }, { 764, 137, 118, 106, 12, 105 }, { 884, 137, 108, 105, 2, 105 }, { 0, 245, 115, 102, 11, 102 }, { 117, 245, 60, 44, 44, 44 } },
+			Hit = { { 179, 245, 64, 42, 46, 42 }, { 245, 245, 65, 43, 48, 43 }, { 312, 245, 69, 46, 49, 46 }, { 383, 245, 72, 52, 49, 52 }, { 457, 245, 74, 54, 48, 54 }, { 533, 245, 60, 44, 44, 44 } },
+		},
+	},
+	Crystal = {
+		StudsPerPixel = 0.1795,
+		Anims = {
+			Idle = { { 0, 0, 43, 39, 16, 39 }, { 45, 0, 43, 39, 16, 39 }, { 90, 0, 43, 39, 16, 39 }, { 135, 0, 43, 38, 16, 38 }, { 180, 0, 43, 38, 16, 38 }, { 225, 0, 43, 38, 16, 38 }, { 270, 0, 43, 38, 16, 38 }, { 315, 0, 43, 38, 16, 38 } },
+			Run = { { 360, 0, 40, 45, 12, 45 }, { 402, 0, 43, 44, 15, 46 }, { 447, 0, 39, 45, 11, 45 }, { 488, 0, 39, 44, 11, 44 }, { 529, 0, 45, 45, 17, 45 }, { 576, 0, 48, 46, 20, 46 }, { 626, 0, 45, 45, 17, 45 }, { 673, 0, 39, 44, 11, 44 } },
+			Attack1 = { { 714, 0, 38, 46, 19, 46 }, { 754, 0, 37, 47, 22, 47 }, { 793, 0, 32, 50, 10, 50 }, { 827, 0, 67, 48, 27, 48 }, { 896, 0, 64, 41, 28, 41 }, { 0, 52, 67, 38, 28, 38 }, { 69, 52, 46, 38, 28, 38 } },
+			Attack2 = { { 117, 52, 43, 39, 16, 39 }, { 162, 52, 47, 38, 32, 38 }, { 211, 52, 81, 92, 56, 92 }, { 294, 52, 88, 91, 59, 91 }, { 384, 52, 58, 71, 44, 71 }, { 444, 52, 42, 48, 28, 48 }, { 488, 52, 47, 40, 32, 40 }, { 537, 52, 78, 53, 16, 53 }, { 617, 52, 153, 83, 13, 83 }, { 772, 52, 155, 83, 13, 83 }, { 0, 146, 152, 74, 13, 74 }, { 154, 146, 152, 74, 13, 74 }, { 308, 146, 138, 52, 13, 52 }, { 448, 146, 132, 49, 13, 49 }, { 582, 146, 43, 39, 16, 39 } },
+			Hit = { { 627, 146, 34, 41, 9, 41 }, { 663, 146, 34, 41, 9, 41 }, { 699, 146, 31, 41, 16, 41 }, { 732, 146, 32, 41, 17, 41 }, { 766, 146, 31, 41, 16, 41 }, { 799, 146, 38, 41, 16, 41 } },
+		},
+	},
+	Tide = {
+		StudsPerPixel = 0.1892,
+		Anims = {
+			Idle = { { 0, 0, 28, 37, 12, 37 }, { 30, 0, 32, 38, 16, 38 }, { 64, 0, 32, 38, 16, 38 }, { 98, 0, 32, 38, 16, 38 }, { 132, 0, 30, 38, 14, 38 }, { 164, 0, 33, 37, 14, 37 }, { 199, 0, 31, 37, 14, 37 }, { 232, 0, 29, 37, 13, 37 } },
+			Run = { { 263, 0, 58, 39, 41, 39 }, { 323, 0, 63, 39, 38, 39 }, { 388, 0, 65, 39, 37, 39 }, { 455, 0, 65, 39, 34, 39 }, { 522, 0, 50, 39, 32, 39 }, { 574, 0, 53, 39, 31, 39 }, { 629, 0, 57, 39, 30, 39 }, { 688, 0, 75, 39, 45, 39 } },
+			Attack1 = { { 765, 0, 37, 37, 8, 37 }, { 804, 0, 37, 36, 19, 36 }, { 843, 0, 61, 36, 4, 36 }, { 906, 0, 59, 36, 1, 36 }, { 967, 0, 32, 38, -5, 38 }, { 1001, 0, 23, 44, 5, 44 }, { 0, 46, 27, 37, 11, 37 } },
+			Attack2 = { { 29, 46, 80, 37, 15, 37 }, { 111, 46, 93, 47, 25, 47 }, { 206, 46, 95, 74, 20, 74 }, { 303, 46, 108, 82, 30, 82 }, { 413, 46, 99, 88, 22, 88 }, { 514, 46, 98, 89, 21, 89 }, { 614, 46, 122, 37, 24, 37 }, { 738, 46, 123, 55, 24, 55 }, { 863, 46, 118, 55, 19, 55 }, { 0, 137, 109, 57, 10, 57 }, { 111, 137, 126, 52, 27, 52 }, { 239, 137, 129, 42, 29, 42 }, { 370, 137, 129, 42, 29, 42 }, { 501, 137, 129, 42, 29, 42 }, { 632, 137, 129, 42, 29, 42 }, { 763, 137, 115, 39, 12, 39 } },
+			Hit = { { 880, 137, 30, 36, 14, 36 }, { 912, 137, 41, 40, 26, 40 }, { 955, 137, 45, 41, 27, 41 }, { 0, 196, 47, 44, 27, 44 }, { 49, 196, 48, 46, 27, 46 }, { 99, 196, 48, 47, 26, 47 }, { 149, 196, 27, 37, 11, 37 } },
+		},
+	},
+}
+
+---------------------------------------------------------------------
+-- Hintergründe (tools/build_backgrounds.py): ansimuz und "Background Clouds And Mountains Parallax", OpenGameArt, CC0
+-- Icons (tools/build_icons.py): "496 pixel art icons" von 7Soul1, OpenGameArt, CC0
+---------------------------------------------------------------------
+local BackgroundImageId = 132621285212667 -- Backgrounds.png
+local IconImageId = 87349972352637 -- Icons.png
+
+local BackgroundLayers = { -- je Ebene: x, y, Breite, Höhe
+	Grasland = { { 0, 0, 480, 204 }, { 512, 0, 384, 204 } },
+	Lavahoehle = { { 0, 204, 512, 204 }, { 512, 204, 512, 204 } },
+	Kerker = { { 0, 408, 512, 204 }, { 512, 408, 400, 204 } },
+	Schattenreich = { { 0, 612, 384, 204 }, { 512, 612, 384, 204 } },
+	Himmelsthron = { { 0, 816, 512, 204 }, { 512, 816, 400, 204 } },
+}
+
+local ICON_COLS, ICON_CELL = 14, 36
+local IconOrder = {
+	"Upgrade", "Heroes", "Weapons", "Ranking", "Shop", "Summon", "Missions", "Players", "Gold", "Gem", "Power", "Vip", "Atk", "Hp", "CritChance", "CritDmg", "AtkSpeed", "slash", "whirl", "thunder", "rift", "inferno", "starfall", "void", "PassGold", "PassExp", "PassGems", "Pack1", "Pack2", "Pack3", "Boss", "Kills", "rusty", "dagger", "spear", "steel", "axe", "silver", "frost", "ember", "storm", "bloodmoon", "thunderfang", "ghost", "dragon", "starbreaker", "hellfire", "voidfang", "eternity",
+}
+
 local SpriteData = {}
+
+-- Liefert (Ebenen, Bild-Adresse) oder nil
+function SpriteData.GetBackground(themeKey)
+	if BackgroundImageId == 0 then
+		return nil
+	end
+	return BackgroundLayers[themeKey], "rbxassetid://" .. tostring(BackgroundImageId)
+end
+
+-- Setzt ein Icon auf ein ImageLabel
+function SpriteData.SetIcon(image, name)
+	local index = table.find(IconOrder, name)
+	if not index or IconImageId == 0 then
+		return
+	end
+	image.Image = "rbxassetid://" .. tostring(IconImageId)
+	image.ImageRectOffset = Vector2.new((index - 1) % ICON_COLS * ICON_CELL, math.floor((index - 1) / ICON_COLS) * ICON_CELL)
+	image.ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL)
+end
+
+-- Liefert (Sheet, Bild-Adresse) oder nil
+function SpriteData.GetMythic(heroKey)
+	local id = MythicImageIds[heroKey or ""]
+	if not id or id == 0 then
+		return nil
+	end
+	return MythicSheets[heroKey], "rbxassetid://" .. tostring(id)
+end
+
+-- Ausschnitt eines Bildes: x, y, Breite, Höhe, Mitte, Füße
+function SpriteData.Frame(sheet, anim, frame)
+	local a = sheet.Anims[anim]
+	if not a.Count then
+		return table.unpack(a[frame + 1])
+	end
+	local index = a.Start + frame
+	return (index % sheet.Cols) * sheet.FrameW, math.floor(index / sheet.Cols) * sheet.FrameH,
+		sheet.FrameW, sheet.FrameH, sheet.AnchorX, sheet.AnchorY
+end
 
 -- Liefert (Sheet, Bild-Adresse) oder nil, wenn noch kein Bild eingetragen ist
 function SpriteData.Get(classIndex)
@@ -532,14 +702,99 @@ function SpriteData.Get(classIndex)
 	return Sheets[key], "rbxassetid://" .. tostring(id)
 end
 
+---------------------------------------------------------------------
+-- Gegner: Monster und Zauberer von LuizMelo (itch.io), Lizenz CC0, pro Welt umgefärbt.
+-- Tabelle und Bilder erzeugt mit tools/build_monster_sprites.py.
+-- Bei 0 werden einfache Blöcke gezeigt.
+---------------------------------------------------------------------
+local EnemyImageIds = {
+	Normal = 75974233998309, -- Monsters.png
+	Boss = 70810287654631, -- Bosses.png
+}
+
+-- Height = Höhe der Figur, Hover = Schwebehöhe (Studs). AnchorX/AnchorY = Mitte und Füße im Bild (Pixel).
+local EnemySheets = {
+	Normal = {
+		{ World = "Grasland", StudsPerPixel = 0.1158, Height = 4.4, Hover = 0,
+			Walk = { W = 38, H = 38, AnchorX = 17.5, AnchorY = 38, Frames = { { 0, 0 }, { 40, 0 }, { 80, 0 }, { 120, 0 }, { 160, 0 }, { 200, 0 }, { 240, 0 }, { 280, 0 } } },
+			Attack = { W = 88, H = 46, AnchorX = 42.5, AnchorY = 46, Frames = { { 320, 0 }, { 410, 0 }, { 500, 0 }, { 590, 0 }, { 680, 0 } } } },
+		{ World = "Grasland", StudsPerPixel = 0.1077, Height = 4.2, Hover = 0,
+			Walk = { W = 26, H = 39, AnchorX = 12.5, AnchorY = 39, Frames = { { 770, 0 }, { 798, 0 }, { 826, 0 }, { 854, 0 }, { 882, 0 }, { 910, 0 }, { 938, 0 }, { 966, 0 } } },
+			Attack = { W = 64, H = 45, AnchorX = 23.5, AnchorY = 45, Frames = { { 0, 48 }, { 66, 48 }, { 132, 48 }, { 198, 48 }, { 264, 48 } } } },
+		{ World = "Lavahoehle", StudsPerPixel = 0.1128, Height = 4.4, Hover = 0,
+			Walk = { W = 26, H = 39, AnchorX = 12.5, AnchorY = 39, Frames = { { 330, 48 }, { 358, 48 }, { 386, 48 }, { 414, 48 }, { 442, 48 }, { 470, 48 }, { 498, 48 }, { 526, 48 } } },
+			Attack = { W = 64, H = 45, AnchorX = 23.5, AnchorY = 45, Frames = { { 554, 48 }, { 620, 48 }, { 686, 48 }, { 752, 48 }, { 818, 48 } } } },
+		{ World = "Lavahoehle", StudsPerPixel = 0.1125, Height = 3.6, Hover = 1.2,
+			Walk = { W = 42, H = 33, AnchorX = 21.5, AnchorY = 33, Frames = { { 884, 48 }, { 928, 48 }, { 972, 48 }, { 0, 95 }, { 44, 95 }, { 88, 95 }, { 132, 95 }, { 176, 95 } } },
+			Attack = { W = 45, H = 30, AnchorX = 24.5, AnchorY = 31, Frames = { { 220, 95 }, { 267, 95 }, { 314, 95 }, { 361, 95 }, { 408, 95 } } } },
+		{ World = "Kerker", StudsPerPixel = 0.1059, Height = 5.4, Hover = 0,
+			Walk = { W = 45, H = 51, AnchorX = 22.5, AnchorY = 51, Frames = { { 455, 95 }, { 502, 95 }, { 549, 95 }, { 596, 95 } } },
+			Attack = { W = 95, H = 57, AnchorX = 29.5, AnchorY = 57, Frames = { { 643, 95 }, { 740, 95 }, { 837, 95 }, { 0, 154 }, { 97, 154 } } } },
+		{ World = "Kerker", StudsPerPixel = 0.1158, Height = 4.4, Hover = 0,
+			Walk = { W = 38, H = 38, AnchorX = 17.5, AnchorY = 38, Frames = { { 194, 154 }, { 234, 154 }, { 274, 154 }, { 314, 154 }, { 354, 154 }, { 394, 154 }, { 434, 154 }, { 474, 154 } } },
+			Attack = { W = 88, H = 46, AnchorX = 42.5, AnchorY = 46, Frames = { { 514, 154 }, { 604, 154 }, { 694, 154 }, { 784, 154 }, { 874, 154 } } } },
+		{ World = "Schattenreich", StudsPerPixel = 0.1125, Height = 3.6, Hover = 1.2,
+			Walk = { W = 42, H = 33, AnchorX = 21.5, AnchorY = 33, Frames = { { 964, 154 }, { 0, 213 }, { 44, 213 }, { 88, 213 }, { 132, 213 }, { 176, 213 }, { 220, 213 }, { 264, 213 } } },
+			Attack = { W = 45, H = 30, AnchorX = 24.5, AnchorY = 31, Frames = { { 308, 213 }, { 355, 213 }, { 402, 213 }, { 449, 213 }, { 496, 213 } } } },
+		{ World = "Schattenreich", StudsPerPixel = 0.1059, Height = 5.4, Hover = 0,
+			Walk = { W = 45, H = 51, AnchorX = 22.5, AnchorY = 51, Frames = { { 543, 213 }, { 590, 213 }, { 637, 213 }, { 684, 213 } } },
+			Attack = { W = 95, H = 57, AnchorX = 29.5, AnchorY = 57, Frames = { { 731, 213 }, { 828, 213 }, { 925, 213 }, { 0, 272 }, { 97, 272 } } } },
+		{ World = "Himmelsthron", StudsPerPixel = 0.1059, Height = 5.4, Hover = 0,
+			Walk = { W = 45, H = 51, AnchorX = 22.5, AnchorY = 51, Frames = { { 194, 272 }, { 241, 272 }, { 288, 272 }, { 335, 272 } } },
+			Attack = { W = 95, H = 57, AnchorX = 29.5, AnchorY = 57, Frames = { { 382, 272 }, { 479, 272 }, { 576, 272 }, { 673, 272 }, { 770, 272 } } } },
+		{ World = "Himmelsthron", StudsPerPixel = 0.1125, Height = 3.6, Hover = 1.2,
+			Walk = { W = 42, H = 33, AnchorX = 21.5, AnchorY = 33, Frames = { { 867, 272 }, { 911, 272 }, { 955, 272 }, { 0, 331 }, { 44, 331 }, { 88, 331 }, { 132, 331 }, { 176, 331 } } },
+			Attack = { W = 45, H = 30, AnchorX = 24.5, AnchorY = 31, Frames = { { 220, 331 }, { 267, 331 }, { 314, 331 }, { 361, 331 }, { 408, 331 } } } },
+	},
+	Boss = {
+		{ World = "Grasland", StudsPerPixel = 0.2308, Height = 9, Hover = 0,
+			Walk = { W = 26, H = 39, AnchorX = 12.5, AnchorY = 39, Frames = { { 0, 0 }, { 28, 0 }, { 56, 0 }, { 84, 0 }, { 112, 0 }, { 140, 0 }, { 168, 0 }, { 196, 0 } } },
+			Attack = { W = 64, H = 45, AnchorX = 23.5, AnchorY = 45, Frames = { { 224, 0 }, { 290, 0 }, { 356, 0 }, { 422, 0 }, { 488, 0 } } } },
+		{ World = "Lavahoehle", StudsPerPixel = 0.1462, Height = 9.5, Hover = 0,
+			Walk = { W = 52, H = 68, AnchorX = 28, AnchorY = 68, Frames = { { 554, 0 }, { 608, 0 }, { 662, 0 }, { 716, 0 }, { 770, 0 }, { 824, 0 }, { 878, 0 }, { 932, 0 } } },
+			Attack = { W = 81, H = 50, AnchorX = 15, AnchorY = 50, Frames = { { 0, 70 }, { 83, 70 }, { 166, 70 }, { 249, 70 }, { 332, 70 }, { 415, 70 }, { 498, 70 }, { 581, 70 } } } },
+		{ World = "Kerker", StudsPerPixel = 0.1900, Height = 9.5, Hover = 0,
+			Walk = { W = 41, H = 50, AnchorX = 22, AnchorY = 50, Frames = { { 664, 70 }, { 707, 70 }, { 750, 70 }, { 793, 70 }, { 836, 70 }, { 879, 70 }, { 922, 70 }, { 965, 70 } } },
+			Attack = { W = 88, H = 65, AnchorX = 27, AnchorY = 65, Frames = { { 0, 122 }, { 90, 122 }, { 180, 122 }, { 270, 122 }, { 360, 122 }, { 450, 122 }, { 540, 122 }, { 630, 122 } } } },
+		{ World = "Schattenreich", StudsPerPixel = 0.1557, Height = 9.5, Hover = 0,
+			Walk = { W = 70, H = 68, AnchorX = 37.5, AnchorY = 68, Frames = { { 720, 122 }, { 792, 122 }, { 864, 122 }, { 936, 122 }, { 0, 192 }, { 72, 192 }, { 144, 192 }, { 216, 192 } } },
+			Attack = { W = 162, H = 141, AnchorX = 52.5, AnchorY = 141, Frames = { { 288, 192 }, { 452, 192 }, { 616, 192 }, { 780, 192 }, { 0, 335 }, { 164, 335 }, { 328, 335 }, { 492, 335 } } } },
+		{ World = "Himmelsthron", StudsPerPixel = 0.1900, Height = 9.5, Hover = 0,
+			Walk = { W = 47, H = 53, AnchorX = 25.5, AnchorY = 53, Frames = { { 656, 335 }, { 705, 335 }, { 754, 335 }, { 803, 335 }, { 852, 335 }, { 901, 335 }, { 950, 335 }, { 0, 478 } } },
+			Attack = { W = 93, H = 68, AnchorX = 19.5, AnchorY = 68, Frames = { { 49, 478 }, { 144, 478 }, { 239, 478 }, { 334, 478 } } } },
+	},
+}
+
+local function enemyList(themeKey, isBoss)
+	local list = {}
+	for _, sheet in ipairs(EnemySheets[isBoss and "Boss" or "Normal"]) do
+		if sheet.World == themeKey then
+			table.insert(list, sheet)
+		end
+	end
+	return list
+end
+
+-- Wie viele Gegnerarten es in dieser Welt gibt (0 = noch kein Bild eingetragen)
+function SpriteData.EnemyVariants(themeKey, isBoss)
+	if EnemyImageIds[isBoss and "Boss" or "Normal"] == 0 then
+		return 0
+	end
+	return #enemyList(themeKey, isBoss)
+end
+
+-- Liefert (Sheet, Bild-Adresse) oder nil
+function SpriteData.GetEnemy(themeKey, isBoss, variant)
+	local id = EnemyImageIds[isBoss and "Boss" or "Normal"]
+	local sheet = enemyList(themeKey, isBoss)[variant or 1]
+	if id == 0 or not sheet then
+		return nil
+	end
+	return sheet, "rbxassetid://" .. tostring(id)
+end
+
 return SpriteData
-]]></string>
-        </Properties>
-      </Item>
-      <Item class="ModuleScript" referent="7">
-        <Properties>
-          <string name="Name">Stats</string>
-          <string name="Source"><![CDATA[--!nocheck
+]]></string></Properties></Item><Item class="ModuleScript" referent="Shared_Stats"><Properties><string name="Name">Stats</string><string name="Source"><![CDATA[--!nocheck
 -- Berechnet die Kampfwerte aus den Spielerdaten.
 -- Wird von Server (Kampf) und Client (Anzeige) gleich benutzt.
 
@@ -563,20 +818,24 @@ function Stats.WeaponBonuses(data)
 	return equipBonus, ownBonus
 end
 
-function Stats.Compute(data)
+-- heroKey = angelegter mythischer Held (oder nil)
+function Stats.Compute(data, heroKey)
+	local hero = Config.Heroes[heroKey or ""]
 	local up = data.Upgrades
 	local class = Config.Classes[data.Class] or Config.Classes[1]
 	local equipBonus, ownBonus = Stats.WeaponBonuses(data)
+	local weapon = Config.Weapons[data.Equipped]
+	local buffs = weapon and weapon.Buffs or {}
 
-	local baseAtk = (10 + up.Atk * 4) * 1.04 ^ up.Atk
+	local baseAtk = (10 + up.Atk * 4) * Config.UpgradePower ^ up.Atk
 	local levelMult = 1 + (data.Level - 1) * 0.1
-	local atk = baseAtk * levelMult * class.AtkMult * (1 + equipBonus / 100) * (1 + ownBonus / 100)
+	local atk = baseAtk * levelMult * class.AtkMult * (1 + equipBonus / 100) * (1 + ownBonus / 100) * (hero and hero.Atk or 1)
 
-	local baseHp = (120 + up.Hp * 25) * 1.04 ^ up.Hp
-	local hp = baseHp * (1 + (data.Level - 1) * 0.08) * class.HpMult
+	local baseHp = (120 + up.Hp * 25) * Config.UpgradePower ^ up.Hp
+	local hp = baseHp * (1 + (data.Level - 1) * 0.08) * class.HpMult * (hero and hero.Hp or 1) * (1 + (buffs.Hp or 0) / 100)
 
-	local critChance = math.min(0.05 + up.CritChance * 0.005, 0.75)
-	local critDmg = 1.5 + up.CritDmg * 0.1
+	local critChance = math.min(0.05 + up.CritChance * 0.005, 0.75) + (buffs.Crit or 0) / 100
+	local critDmg = 1.5 + up.CritDmg * 0.1 + (buffs.CritDmg or 0) / 100
 	local interval = math.max(0.8 / (1 + up.AtkSpeed * 0.03), 0.2)
 
 	return {
@@ -585,27 +844,26 @@ function Stats.Compute(data)
 		CritChance = critChance,
 		CritDmg = critDmg,
 		AtkInterval = interval,
+		SkillCd = hero and hero.SkillCd or 1,
 		Range = Config.AttackRange,
 		EquipBonus = equipBonus,
 		OwnBonus = ownBonus,
+		SkillDmg = 1 + (buffs.Skill or 0) / 100,
+		BossDmg = 1 + (buffs.Boss or 0) / 100,
+		Passive = weapon and weapon.Passive,
+		-- Macht: Schaden pro Sekunde plus ein Zehntel der HP
+		Power = atk * (1 + critChance * (critDmg - 1)) / interval + hp / 10,
 	}
 end
 
 return Stats
-]]></string>
-        </Properties>
-      </Item>
-    </Item>
+]]></string></Properties></Item></Item>
   </Item>
   <Item class="ServerScriptService" referent="8">
     <Properties>
       <string name="Name">ServerScriptService</string>
     </Properties>
-    <Item class="Script" referent="9">
-      <Properties>
-        <string name="Name">GameServer</string>
-        <token name="RunContext">0</token>
-        <string name="Source"><![CDATA[--!nocheck
+    <Item class="Script" referent="GameServer"><Properties><string name="Name">GameServer</string><string name="Source"><![CDATA[--!nocheck
 -- Haupt-Serverskript: Auto-Kampf, Stages, Bosse, Level, Upgrades, Beschwörung, Klassenaufstieg.
 
 local Players = game:GetService("Players")
@@ -620,6 +878,8 @@ local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
 local DataService = require(script.DataService)
 local Arena = require(script.Arena)
 local Visuals = require(script.Visuals)
+local Shop = require(script.Shop)
+local Ranking = require(script.Ranking)
 
 ---------------------------------------------------------------------
 -- Remotes
@@ -641,7 +901,13 @@ local NotifyEvent = remote("Notify")
 local UpgradeEvent = remote("Upgrade")
 local EquipEvent = remote("Equip")
 local AdvanceEvent = remote("Advance")
+local BuyEvent = remote("Buy")
+local HeroEvent = remote("Hero")
+local CollectEvent = remote("Collect")
+local MissionEvent = remote("Mission")
+local PlayersFunction = remote("Players", "RemoteFunction")
 local SummonFunction = remote("Summon", "RemoteFunction")
+local RankingFunction = remote("Ranking", "RemoteFunction")
 remotes.Parent = ReplicatedStorage
 
 ---------------------------------------------------------------------
@@ -653,14 +919,47 @@ local function notify(session, text, kind)
 	NotifyEvent:FireClient(session.Player, text, kind or "info")
 end
 
+-- angelegter mythischer Held, aber nur wenn er wirklich gekauft ist
+local function activeHero(session)
+	local key = session.Data.Hero
+	return session.Heroes[key] and key or nil
+end
+
 local function recompute(session)
-	session.Stats = Stats.Compute(session.Data)
+	session.Stats = Stats.Compute(session.Data, activeHero(session))
 	session.HeroHp = math.min(session.HeroHp or session.Stats.MaxHp, session.Stats.MaxHp)
 	session.Dirty = true
 end
 
+-- Fortschritt der täglichen Missionen; an einem neuen Tag (UTC) beginnt alles von vorn
+local function missions(session)
+	local m = session.Data.Missions
+	local today = math.floor(os.time() / 86400)
+	if m.Day ~= today then
+		m.Day, m.Progress, m.Claimed = today, {}, {}
+	end
+	return m
+end
+
+local function missionProgress(session, key, amount)
+	local m = missions(session)
+	m.Progress[key] = (m.Progress[key] or 0) + (amount or 1)
+end
+
+local function vipLevel(session)
+	local owned = 0
+	for _ in pairs(session.Passes) do
+		owned += 1
+	end
+	for _ in pairs(session.Heroes) do
+		owned += 1
+	end
+	return Config.VipLevel(owned)
+end
+
 local function sendState(session)
 	local d = session.Data
+	missions(session)
 	StateEvent:FireClient(session.Player, {
 		Data = d,
 		Stats = session.Stats,
@@ -669,6 +968,16 @@ local function sendState(session)
 		BossActive = session.BossActive,
 		BossTimeLeft = session.BossActive and math.max(session.BossEnd - os.clock(), 0) or 0,
 		ExpNeeded = Config.ExpToNext(d.Level),
+		Passes = session.Passes,
+		Heroes = session.Heroes,
+		Hero = activeHero(session),
+		GemsForSale = session.GemsForSale,
+		Vip = vipLevel(session),
+		Offline = d.OfflineGold > 0 and {
+			Gold = d.OfflineGold,
+			Seconds = d.OfflineSeconds,
+			PerHour = Config.GoldPerKill(d.Stage) * 1200 * Config.OfflineRate,
+		} or nil,
 	})
 end
 
@@ -718,6 +1027,7 @@ local function spawnEnemy(session, isBoss)
 		Speed = isBoss and 5 or math.random(6, 9),
 		Phase = math.random() * 10,
 		Mesh = model:GetAttribute("Mesh") == true,
+		Sprite = model:GetAttribute("Sprite") == true,
 	})
 end
 
@@ -759,11 +1069,13 @@ local function onEnemyKilled(session, enemy)
 	local d = session.Data
 	local stage = d.Stage
 	local mult = enemy.Boss and 10 or 1
-	d.Gold += Config.GoldPerKill(stage) * mult
-	addExp(session, Config.ExpPerKill(stage) * mult)
+	d.Gold += Config.GoldPerKill(stage) * mult * Shop.Mult(session, "Gold")
+	addExp(session, Config.ExpPerKill(stage) * mult * Shop.Mult(session, "Exp"))
 
+	missionProgress(session, enemy.Boss and "Bosses" or "Kills")
 	if enemy.Boss then
-		local gems = Config.BossGems(stage)
+		-- Edelsteine nur beim ersten Sieg über diesen Boss
+		local gems = stage >= d.MaxStage and Config.BossGems(stage) * Shop.Mult(session, "Gems") or 0
 		d.Gems += gems
 		d.Stage += 1
 		d.MaxStage = math.max(d.MaxStage, d.Stage)
@@ -771,7 +1083,11 @@ local function onEnemyKilled(session, enemy)
 		session.Kills = 0
 		session.HeroHp = session.Stats.MaxHp
 		Arena.ApplyTheme(session.Arena, Config.ThemeIndex(d.Stage))
-		notify(session, "BOSS BESIEGT! +" .. gems .. " 💎  →  Stage " .. Config.StageLabel(d.Stage), "good")
+		notify(session, "BOSS BESIEGT!" .. (gems > 0 and " +" .. gems .. " 💎" or "") .. "  →  Stage " .. Config.StageLabel(d.Stage), "win")
+		if stage >= Config.FinalStage and not d.Finished then
+			d.Finished = true
+			notify(session, "🏆 SPIEL GESCHAFFT! Endboss besiegt! 🏆", "awaken")
+		end
 		clearEnemies(session)
 	else
 		session.Kills += 1
@@ -780,6 +1096,9 @@ local function onEnemyKilled(session, enemy)
 end
 
 local function damageEnemy(session, enemy, amount, crit, hits)
+	if enemy.Boss then
+		amount *= session.Stats.BossDmg
+	end
 	enemy.Hp -= amount
 	table.insert(hits, {
 		Pos = Vector3.new(enemy.X, enemy.BaseY + enemy.Size / 2, session.Arena.Z),
@@ -799,6 +1118,26 @@ local function rollDamage(stats, mult)
 		dmg *= stats.CritDmg
 	end
 	return dmg, crit
+end
+
+-- Besonderer Effekt der ausgerüsteten Waffe bei einem Grundangriff
+local function weaponPassive(session, px, hits)
+	local stats = session.Stats
+	local passive = stats.Passive
+	if not passive or math.random() * 100 >= passive.Chance then
+		return
+	end
+	if passive.Type == "Heal" then
+		session.HeroHp = math.min(stats.MaxHp, session.HeroHp + stats.MaxHp * passive.Value / 100)
+	else
+		for _, e in ipairs(session.Enemies) do
+			if math.abs(e.X - px) - e.Size / 2 <= Config.SplashRadius then
+				local dmg, crit = rollDamage(stats, passive.Value)
+				damageEnemy(session, e, dmg, crit, hits)
+			end
+		end
+		SkillFxEvent:FireClient(session.Player, { Id = passive.Fx, Pos = getRoot(session).Position })
+	end
 end
 
 ---------------------------------------------------------------------
@@ -833,12 +1172,13 @@ local function tickSession(session, dt, now)
 	for _, e in ipairs(session.Enemies) do
 		local dx = px - e.X
 		local stopDist = e.Size / 2 + 1.5
-		if math.abs(dx) > stopDist then
+		if math.abs(dx) > stopDist + 0.05 then -- kleiner Spielraum wegen Rundungsfehlern
 			e.X += math.sign(dx) * math.min(e.Speed * dt, math.abs(dx) - stopDist)
 		else
 			touching += e.Boss and 5 or 1
 		end
-		local bob = math.abs(math.sin(now * 6 + e.Phase)) * 0.6
+		-- Sprites hüpfen schon in ihrer Animation
+		local bob = e.Sprite and 0 or math.abs(math.sin(now * 6 + e.Phase)) * 0.6
 		local pos = Vector3.new(e.X, e.BaseY + bob, arena.Z)
 		local look = Vector3.new(math.sign(dx) ~= 0 and math.sign(dx) or -1, 0, -0.9)
 		local cf = CFrame.lookAt(pos, pos + look)
@@ -862,6 +1202,7 @@ local function tickSession(session, dt, now)
 		if target then
 			local dmg, crit = rollDamage(stats, 1)
 			damageEnemy(session, target, dmg, crit, hits)
+			weaponPassive(session, px, hits)
 			session.NextAttack = now + stats.AtkInterval
 			SkillFxEvent:FireClient(session.Player, {
 				Id = "basic",
@@ -883,14 +1224,16 @@ local function tickSession(session, dt, now)
 			end
 			if #targets > 0 then
 				for _, e in ipairs(targets) do
-					local dmg, crit = rollDamage(stats, skill.Mult)
+					local dmg, crit = rollDamage(stats, skill.Mult * stats.SkillDmg)
 					damageEnemy(session, e, dmg, crit, hits)
 				end
-				session.SkillReady[skillId] = now + skill.Cooldown
+				local cooldown = skill.Cooldown * stats.SkillCd
+				session.SkillReady[skillId] = now + cooldown
+				missionProgress(session, "Skills")
 				SkillFxEvent:FireClient(session.Player, {
 					Id = skillId,
 					Pos = root.Position,
-					Cooldown = skill.Cooldown,
+					Cooldown = cooldown,
 				})
 				break -- höchstens ein Skill pro Tick, sieht besser aus
 			end
@@ -925,7 +1268,15 @@ local function tickSession(session, dt, now)
 		session.HeroHp -= Config.EnemyAtk(session.Data.Stage) * touching
 		session.Dirty = true
 		if session.HeroHp <= 0 then
-			failStage(session, "💀 Besiegt! Werde stärker und versuch es nochmal.")
+			local d = session.Data
+			if session.Kills == 0 and not session.BossActive and d.Stage > 1 then
+				-- viel zu schwer: eine Stage zurück, damit man nicht feststeckt
+				d.Stage -= 1
+				Arena.ApplyTheme(session.Arena, Config.ThemeIndex(d.Stage))
+				failStage(session, "💀 Zu stark! Zurück zu Stage " .. Config.StageLabel(d.Stage))
+			else
+				failStage(session, "💀 Besiegt! Werde stärker und versuch es nochmal.")
+			end
 			return
 		end
 	end
@@ -981,6 +1332,7 @@ UpgradeEvent.OnServerEvent:Connect(function(player, stat)
 	end
 	d.Gold -= cost
 	d.Upgrades[stat] = level + 1
+	missionProgress(session, "Upgrades")
 	local oldMax = session.Stats.MaxHp
 	recompute(session)
 	if stat == "Hp" then
@@ -1038,6 +1390,7 @@ SummonFunction.OnServerInvoke = function(player, count)
 		table.insert(results, id)
 	end
 	d.TotalSummons += count
+	missionProgress(session, "Summons", count)
 
 	-- automatisch die stärkste Waffe ausrüsten
 	local bestId, bestPower = d.Equipped, weaponPower(d.Equipped, d.Weapons[d.Equipped] or 0)
@@ -1085,7 +1438,7 @@ AdvanceEvent.OnServerEvent:Connect(function(player)
 	d.Class += 1
 	recompute(session)
 	session.HeroHp = session.Stats.MaxHp
-	Visuals.UpdateAura(player.Character, d.Class)
+	Visuals.UpdateAura(player.Character, d.Class, activeHero(session))
 	Visuals.ApplySkin(player.Character, d.Class)
 	local root = getRoot(session)
 	SkillFxEvent:FireClient(player, {
@@ -1095,6 +1448,126 @@ AdvanceEvent.OnServerEvent:Connect(function(player)
 	})
 	notify(session, "KLASSENAUFSTIEG: " .. nextClass.Name .. "!", "awaken")
 end)
+
+CollectEvent.OnServerEvent:Connect(function(player)
+	local session = sessions[player]
+	if not session or session.Data.OfflineGold <= 0 then
+		return
+	end
+	local d = session.Data
+	local gold = d.OfflineGold
+	d.Gold += gold
+	d.OfflineGold, d.OfflineSeconds = 0, 0
+	notify(session, "+" .. NumberFormat.Short(gold) .. " Gold", "good")
+end)
+
+---------------------------------------------------------------------
+-- Shop
+---------------------------------------------------------------------
+Shop.Start(function(player)
+	return sessions[player]
+end, function(session, text)
+	notify(session, "Danke! " .. text, "awaken")
+end, function(session)
+	-- Held gewechselt, gekauft oder beim Beitreten geladen
+	local before = session.HeroHp / session.Stats.MaxHp
+	recompute(session)
+	session.HeroHp = before * session.Stats.MaxHp
+	Visuals.UpdateAura(session.Player.Character, session.Data.Class, activeHero(session))
+end)
+
+-- Held anlegen; nochmal klicken legt ihn ab
+HeroEvent.OnServerEvent:Connect(function(player, key)
+	local session = sessions[player]
+	if not session or type(key) ~= "string" or not session.Heroes[key] or rateLimited(session, "hero", 0.3) then
+		return
+	end
+	session.Data.Hero = session.Data.Hero ~= key and key or ""
+	Shop.HeroChanged(session)
+end)
+
+BuyEvent.OnServerEvent:Connect(function(player, kind, key)
+	local session = sessions[player]
+	if not session or type(kind) ~= "string" or (type(key) ~= "string" and type(key) ~= "number") then
+		return
+	end
+	if not rateLimited(session, "buy", 0.5) then
+		Shop.Buy(session, kind, key)
+	end
+end)
+
+---------------------------------------------------------------------
+-- Missionen einsammeln (index 1 bis n, "Bonus" = alle geschafft)
+---------------------------------------------------------------------
+MissionEvent.OnServerEvent:Connect(function(player, index)
+	local session = sessions[player]
+	if not session or rateLimited(session, "mission", 0.2) then
+		return
+	end
+	local m = missions(session)
+	local gems
+	if index == "Bonus" then
+		for _, mission in ipairs(Config.Missions) do
+			if not m.Claimed[mission.Key] then
+				return
+			end
+		end
+		gems = Config.MissionBonus
+	else
+		local mission = type(index) == "number" and Config.Missions[index]
+		if not mission or (m.Progress[mission.Key] or 0) < mission.Goal then
+			return
+		end
+		index, gems = mission.Key, mission.Gems
+	end
+	if m.Claimed[index] then
+		return
+	end
+	m.Claimed[index] = true
+	session.Data.Gems += gems
+	notify(session, "Mission geschafft: +" .. gems .. " Edelsteine", "good")
+end)
+
+---------------------------------------------------------------------
+-- Spieler auf diesem Server
+---------------------------------------------------------------------
+PlayersFunction.OnServerInvoke = function(player)
+	local session = sessions[player]
+	if not session or rateLimited(session, "players", 0.5) then
+		return nil
+	end
+	local result = {}
+	for p, other in pairs(sessions) do
+		table.insert(result, {
+			Name = p.Name,
+			Level = other.Data.Level,
+			Power = other.Stats.Power,
+			Class = other.Data.Class,
+			Hero = activeHero(other),
+			Vip = vipLevel(other),
+			Me = p == player,
+		})
+	end
+	table.sort(result, function(a, b)
+		return a.Power > b.Power
+	end)
+	return result
+end
+
+---------------------------------------------------------------------
+-- Rangliste
+---------------------------------------------------------------------
+Ranking.Start(function()
+	return sessions
+end)
+
+RankingFunction.OnServerInvoke = function(player)
+	local session = sessions[player]
+	if not session or rateLimited(session, "ranking", 0.5) then
+		return nil
+	end
+	return Ranking.Get(player)
+end
 
 ---------------------------------------------------------------------
 -- Beitreten / Verlassen
@@ -1118,7 +1591,7 @@ local function setupCharacter(session, character)
 	character:PivotTo(Arena.SpawnPosition(session.Arena))
 	Visuals.ApplySkin(character, session.Data.Class)
 	Visuals.UpdateWeapon(character, session.Data.Equipped)
-	Visuals.UpdateAura(character, session.Data.Class)
+	Visuals.UpdateAura(character, session.Data.Class, activeHero(session))
 end
 
 local function onPlayerAdded(player)
@@ -1142,22 +1615,22 @@ local function onPlayerAdded(player)
 		NextStateSend = 0,
 		SkillReady = {},
 		Cooldowns = {},
+		Passes = {}, -- [Schlüssel aus Config.Passes] = true
+		Heroes = {}, -- [Schlüssel aus Config.Heroes] = true
+		GemsForSale = false,
 	}
 	recompute(session)
 	session.HeroHp = session.Stats.MaxHp
 	Arena.ApplyTheme(session.Arena, Config.ThemeIndex(data.Stage))
 	sessions[player] = session
+	task.spawn(Shop.Load, session)
 
 	-- Offline-Belohnung
 	local away = math.min(os.time() - (data.LastOnline or os.time()), Config.OfflineMaxSeconds)
 	if away > 60 then
-		local gold = Config.GoldPerKill(data.Stage) * (away / 3) * 0.5
-		data.Gold += gold
-		task.delay(3, function()
-			if sessions[player] then
-				notify(session, "Offline-Belohnung: +" .. NumberFormat.Short(gold) .. " 💰", "good")
-			end
-		end)
+		local gold = Config.GoldPerKill(data.Stage) * (away / 3) * Config.OfflineRate
+		data.OfflineGold += gold -- wird im Fenster "Willkommen zurück" eingesammelt
+		data.OfflineSeconds += away
 	end
 
 	if not canSave then
@@ -1176,6 +1649,11 @@ local function onPlayerAdded(player)
 	end
 end
 
+local function saveSession(session)
+	DataService.Save(session.Player, session.Data, session.CanSave)
+	Ranking.Submit(session)
+end
+
 local function onPlayerRemoving(player)
 	local session = sessions[player]
 	if not session then
@@ -1184,7 +1662,8 @@ local function onPlayerRemoving(player)
 	sessions[player] = nil
 	clearEnemies(session)
 	Arena.Destroy(session.Arena)
-	DataService.Save(player, session.Data, session.CanSave)
+	saveSession(session)
+	Ranking.Forget(player)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -1197,23 +1676,18 @@ end
 task.spawn(function()
 	while true do
 		task.wait(60)
-		for player, session in pairs(sessions) do
-			task.spawn(DataService.Save, player, session.Data, session.CanSave)
+		for _, session in pairs(sessions) do
+			task.spawn(saveSession, session)
 		end
 	end
 end)
 
 game:BindToClose(function()
-	for player, session in pairs(sessions) do
-		DataService.Save(player, session.Data, session.CanSave)
+	for _, session in pairs(sessions) do
+		saveSession(session)
 	end
 end)
-]]></string>
-      </Properties>
-      <Item class="ModuleScript" referent="10">
-        <Properties>
-          <string name="Name">Arena</string>
-          <string name="Source"><![CDATA[--!nocheck
+]]></string></Properties><Item class="ModuleScript" referent="GameServer_Arena"><Properties><string name="Name">Arena</string><string name="Source"><![CDATA[--!nocheck
 -- Baut für jeden Spieler eine eigene seitliche Kampfbahn (wie ein 2D-Sidescroller)
 -- und erstellt Gegner-Modelle.
 
@@ -1221,6 +1695,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local SpriteData = require(ReplicatedStorage.Shared:WaitForChild("SpriteData"))
 
 local Arena = {}
 
@@ -1388,6 +1863,7 @@ function Arena.ApplyTheme(arena, themeIndex)
 	end
 	for _, p in ipairs(arena.Themed.Hill) do
 		p.Color = t.Hill
+		p.Transparency = SpriteData.GetBackground(t.Key) and 1 or 0
 		p.Material = Enum.Material.SmoothPlastic
 	end
 	Arena.PlaceDecor(arena, t)
@@ -1484,6 +1960,27 @@ function Arena.MakeEnemy(arena, themeIndex, isBoss)
 	local model = Instance.new("Model")
 	model.Name = isBoss and "Boss" or "Enemy"
 
+	-- 2D-Sprite: nur ein unsichtbarer Körper, das Bild zeichnet EnemySprites auf dem Client
+	local variants = SpriteData.EnemyVariants(t.Key, isBoss)
+	if variants > 0 then
+		local body = part({
+			Name = "Body",
+			Size = Vector3.new(size, size, size),
+			Transparency = 1,
+			CanCollide = false,
+			CanTouch = false,
+			CastShadow = false,
+			Parent = model,
+		})
+		model.PrimaryPart = body
+		model:SetAttribute("Sprite", true)
+		model:SetAttribute("Theme", t.Key)
+		model:SetAttribute("Boss", isBoss)
+		model:SetAttribute("Variant", math.random(1, variants))
+		addHealthBar(body, size, isBoss)
+		return model, size
+	end
+
 	-- Blender-Modell benutzen, falls vorhanden
 	local set = asset("Enemies", t.Key)
 	local template = set and (set:FindFirstChild(isBoss and "Boss" or "Enemy", true) or set:FindFirstChild("Enemy", true))
@@ -1539,13 +2036,7 @@ function Arena.MakeEnemy(arena, themeIndex, isBoss)
 end
 
 return Arena
-]]></string>
-        </Properties>
-      </Item>
-      <Item class="ModuleScript" referent="11">
-        <Properties>
-          <string name="Name">DataService</string>
-          <string name="Source"><![CDATA[--!nocheck
+]]></string></Properties></Item><Item class="ModuleScript" referent="GameServer_DataService"><Properties><string name="Name">DataService</string><string name="Source"><![CDATA[--!nocheck
 -- Speichern und Laden der Spielerdaten (DataStore).
 -- In Roblox Studio: Game Settings > Security > "Enable Studio Access to API Services" einschalten.
 
@@ -1578,8 +2069,14 @@ local function defaultData()
 		Upgrades = upgrades,
 		Weapons = { rusty = 1 },
 		Equipped = "rusty",
+		Hero = "", -- angelegter mythischer Held ("" = keiner)
 		LastOnline = os.time(),
+		OfflineGold = 0, -- noch nicht eingesammelte Offline-Belohnung
+		OfflineSeconds = 0,
 		TotalSummons = 0,
+		Missions = { Day = 0, Progress = {}, Claimed = {} }, -- tägliche Missionen
+		Finished = false, -- Endboss besiegt
+		Receipts = {}, -- zuletzt gutgeschriebene Käufe
 	}
 end
 
@@ -1622,9 +2119,10 @@ function DataService.Load(player)
 	return defaultData(), false
 end
 
+-- Liefert true, wenn wirklich gespeichert wurde
 function DataService.Save(player, data, canSave)
 	if not canSave or not store or not data then
-		return
+		return false
 	end
 	data.LastOnline = os.time()
 	local key = "player_" .. player.UserId
@@ -1634,6 +2132,7 @@ function DataService.Save(player, data, canSave)
 	if not ok then
 		warn("[DataService] Speichern fehlgeschlagen: " .. tostring(err))
 	end
+	return ok
 end
 
 function DataService.IsStudio()
@@ -1641,13 +2140,310 @@ function DataService.IsStudio()
 end
 
 return DataService
-]]></string>
-        </Properties>
-      </Item>
-      <Item class="ModuleScript" referent="12">
-        <Properties>
-          <string name="Name">Visuals</string>
-          <string name="Source"><![CDATA[--!nocheck
+]]></string></Properties></Item><Item class="ModuleScript" referent="GameServer_Ranking"><Properties><string name="Name">Ranking</string><string name="Source"><![CDATA[--!nocheck
+-- Weltweite Rangliste: sortiert nach höchster Stage, bei Gleichstand nach Level.
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+
+local Ranking = {}
+
+local STORE_NAME = "AwakenedHunters_Rank_v1"
+local TOP = 50 -- so viele Plätze anzeigen
+local REFRESH = 60 -- Sekunden zwischen zwei Abfragen
+local LEVEL_SPACE = 1000 -- Punkte = Stage * 1000 + Level (Level bleibt unter 1000)
+
+local store = nil
+pcall(function()
+	store = DataStoreService:GetOrderedDataStore(STORE_NAME)
+end)
+
+local getSessions
+local saved = {} -- [UserId] = Punkte aus dem Speicher (nur die besten TOP)
+local names = {} -- [UserId] = Name
+local sent = {} -- [UserId] = zuletzt gespeicherte Punkte
+
+local function score(data)
+	return data.MaxStage * LEVEL_SPACE + data.Level
+end
+
+local function nameOf(userId)
+	if not names[userId] then
+		local ok, name = pcall(function()
+			return Players:GetNameFromUserIdAsync(userId)
+		end)
+		if not ok then
+			return "Spieler" -- nächstes Mal nochmal versuchen
+		end
+		names[userId] = name
+	end
+	return names[userId]
+end
+
+-- Punkte eines Spielers speichern (wartet auf Roblox)
+function Ranking.Submit(session)
+	local userId = session.Player.UserId
+	local points = score(session.Data)
+	if not store or not session.CanSave or sent[userId] == points then
+		return
+	end
+	local ok, err = pcall(function()
+		store:SetAsync(tostring(userId), points)
+	end)
+	if ok then
+		sent[userId] = points
+	else
+		warn("[Ranking] Speichern fehlgeschlagen: " .. tostring(err))
+	end
+end
+
+function Ranking.Forget(player)
+	sent[player.UserId] = nil
+end
+
+local function fetch()
+	local ok, result = pcall(function()
+		return store:GetSortedAsync(false, TOP):GetCurrentPage()
+	end)
+	if not ok then
+		warn("[Ranking] Laden fehlgeschlagen: " .. tostring(result))
+		return
+	end
+	local fresh = {}
+	for _, entry in ipairs(result) do
+		local userId = tonumber(entry.key)
+		nameOf(userId)
+		fresh[userId] = entry.value
+	end
+	saved = fresh
+end
+
+-- Liste für einen Spieler: gespeicherte Plätze plus aktueller Stand aller Spieler auf diesem Server
+function Ranking.Get(player)
+	local points = table.clone(saved)
+	for p, session in pairs(getSessions()) do
+		points[p.UserId] = score(session.Data)
+		names[p.UserId] = p.Name
+	end
+	local list = {}
+	for userId, value in pairs(points) do
+		table.insert(list, { UserId = userId, Points = value })
+	end
+	table.sort(list, function(a, b)
+		if a.Points ~= b.Points then
+			return a.Points > b.Points
+		end
+		return a.UserId < b.UserId
+	end)
+	local top, place = {}, nil
+	for i, entry in ipairs(list) do
+		if i > TOP then
+			break
+		end
+		if entry.UserId == player.UserId then
+			place = i
+		end
+		top[i] = {
+			Name = names[entry.UserId] or "Spieler",
+			Stage = math.floor(entry.Points / LEVEL_SPACE),
+			Level = entry.Points % LEVEL_SPACE,
+			Me = entry.UserId == player.UserId,
+		}
+	end
+	return { Top = top, Place = place, Size = TOP }
+end
+
+function Ranking.Start(sessionsGetter)
+	getSessions = sessionsGetter
+	if not store then
+		return
+	end
+	task.spawn(function()
+		while true do
+			fetch()
+			task.wait(REFRESH)
+		end
+	end)
+end
+
+return Ranking
+]]></string></Properties></Item><Item class="ModuleScript" referent="GameServer_Shop"><Properties><string name="Name">Shop</string><string name="Source"><![CDATA[--!nocheck
+-- Robux-Shop: Gamepässe (dauerhafte Boni) und Edelsteinpakete (Entwicklerprodukte).
+-- IDs und Texte stehen in Config.Passes und Config.GemPacks.
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local DataService = require(script.Parent.DataService)
+
+local Shop = {}
+
+local MAX_RECEIPTS = 50 -- so viele Kaufbelege merken, damit kein Kauf doppelt gutgeschrieben wird
+
+local getSession, onGranted, onHero
+
+-- Bonus-Faktor eines Passes (1 = nicht gekauft)
+function Shop.Mult(session, passKey)
+	return session.Passes[passKey] and Config.Passes[passKey].Mult or 1
+end
+
+-- Pässe und Länder-Regeln laden (wartet auf Roblox, daher per task.spawn aufrufen)
+function Shop.Load(session)
+	local player = session.Player
+	-- In manchen Ländern sind bezahlte Zufallsinhalte verboten: dort keine Edelsteine verkaufen.
+	-- Klappt die Abfrage nicht, bleibt der Verkauf sicherheitshalber gesperrt.
+	local ok, policy = pcall(function()
+		return PolicyService:GetPolicyInfoForPlayerAsync(player)
+	end)
+	session.GemsForSale = ok and policy.ArePaidRandomItemsRestricted == false
+
+	for key, pass in pairs(Config.Passes) do
+		if pass.Id ~= 0 then
+			local success, owned = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.Id)
+			end)
+			if success and owned then
+				session.Passes[key] = true
+			end
+		end
+	end
+	for key, hero in pairs(Config.Heroes) do
+		if hero.Id ~= 0 then
+			local success, owned = pcall(function()
+				return MarketplaceService:UserOwnsGamePassAsync(player.UserId, hero.Id)
+			end)
+			if success and owned then
+				session.Heroes[key] = true
+			end
+		end
+	end
+	session.Dirty = true
+	onHero(session)
+end
+
+local function giveGems(session, pack)
+	session.Data.Gems += pack.Gems
+	session.Dirty = true
+	onGranted(session, "+" .. pack.Gems .. " 💎  " .. pack.Name)
+end
+
+local function givePass(session, key)
+	if not session.Passes[key] then
+		session.Passes[key] = true
+		session.Dirty = true
+		onGranted(session, Config.Passes[key].Name .. " ist aktiv!")
+	end
+end
+
+-- Gekaufter Held wird gleich angelegt
+local function giveHero(session, key)
+	if not session.Heroes[key] then
+		session.Heroes[key] = true
+		session.Data.Hero = key
+		onHero(session)
+		onGranted(session, Config.Heroes[key].Name .. " kämpft für dich!")
+	end
+end
+
+-- Spieler hat im Shop auf Kaufen geklickt
+function Shop.Buy(session, kind, key)
+	local isPass = kind == "pass"
+	local item
+	if isPass then
+		item = Config.Passes[key]
+	elseif kind == "gems" then
+		item = Config.GemPacks[key]
+	elseif kind == "hero" then
+		item = Config.Heroes[key]
+	end
+	if not item or (isPass and session.Passes[key]) or (kind == "hero" and session.Heroes[key]) then
+		return
+	end
+	if (kind == "gems" or (isPass and key == "Gems")) and not session.GemsForSale then
+		return
+	end
+	if item.Id == 0 then
+		-- Noch keine ID eingetragen: nur in Studio kostenlos testen
+		if RunService:IsStudio() then
+			if isPass then
+				givePass(session, key)
+			elseif kind == "hero" then
+				giveHero(session, key)
+			else
+				giveGems(session, item)
+			end
+		end
+		return
+	end
+	if isPass or kind == "hero" then
+		MarketplaceService:PromptGamePassPurchase(session.Player, item.Id)
+	else
+		MarketplaceService:PromptProductPurchase(session.Player, item.Id)
+	end
+end
+
+local function processReceipt(receipt)
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	local session = player and getSession(player)
+	if not session or not session.CanSave then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- Roblox versucht es später nochmal
+	end
+	local receipts = session.Data.Receipts
+	if not table.find(receipts, receipt.PurchaseId) then
+		local pack
+		for _, p in ipairs(Config.GemPacks) do
+			if p.Id == receipt.ProductId then
+				pack = p
+			end
+		end
+		if not pack then
+			warn("[Shop] Unbekanntes Produkt: " .. tostring(receipt.ProductId))
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		table.insert(receipts, receipt.PurchaseId)
+		if #receipts > MAX_RECEIPTS then
+			table.remove(receipts, 1)
+		end
+		giveGems(session, pack)
+	end
+	-- Erst bestätigen, wenn der Kauf wirklich gespeichert ist
+	if DataService.Save(player, session.Data, session.CanSave) then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+function Shop.Start(sessionGetter, grantedCallback, heroCallback)
+	getSession, onGranted, onHero = sessionGetter, grantedCallback, heroCallback
+	MarketplaceService.ProcessReceipt = processReceipt
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+		local session = getSession(player)
+		if not purchased or not session then
+			return
+		end
+		for key, pass in pairs(Config.Passes) do
+			if pass.Id == passId then
+				givePass(session, key)
+			end
+		end
+		for key, hero in pairs(Config.Heroes) do
+			if hero.Id == passId then
+				giveHero(session, key)
+			end
+		end
+	end)
+end
+
+function Shop.HeroChanged(session)
+	onHero(session)
+end
+
+return Shop
+]]></string></Properties></Item><Item class="ModuleScript" referent="GameServer_Visuals"><Properties><string name="Name">Visuals</string><string name="Source"><![CDATA[--!nocheck
 -- Waffe in der Hand und Aura (Verwandlung) am Charakter.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1723,7 +2519,7 @@ function Visuals.UpdateWeapon(character, weaponId)
 	model.Parent = character
 end
 
-function Visuals.UpdateAura(character, classIndex)
+function Visuals.UpdateAura(character, classIndex, heroKey)
 	if not character then
 		return
 	end
@@ -1740,13 +2536,18 @@ function Visuals.UpdateAura(character, classIndex)
 		oldLight:Destroy()
 	end
 	local class = Config.Classes[classIndex]
-	if not class or not class.Aura then
+	local hero = Config.Heroes[heroKey or ""]
+	local color = hero and hero.Color or class and class.Aura
+	if not color then
 		return
+	end
+	if hero then
+		classIndex = #Config.Classes -- mythische Helden leuchten immer am stärksten
 	end
 
 	local aura = Instance.new("ParticleEmitter")
 	aura.Name = "HunterAura"
-	aura.Color = ColorSequence.new(class.Aura)
+	aura.Color = ColorSequence.new(color)
 	aura.LightEmission = 1
 	aura.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.3),
@@ -1761,11 +2562,12 @@ function Visuals.UpdateAura(character, classIndex)
 	aura.Speed = NumberRange.new(2, 4)
 	aura.SpreadAngle = Vector2.new(20, 20)
 	aura.EmissionDirection = Enum.NormalId.Top
+	aura.ZOffset = -2 -- hinter dem 2D-Sprite zeichnen, sonst verdeckt die Aura den Helden
 	aura.Parent = root
 
 	local light = Instance.new("PointLight")
 	light.Name = "HunterLight"
-	light.Color = class.Aura
+	light.Color = color
 	light.Range = 8 + classIndex
 	light.Brightness = 2
 	light.Parent = root
@@ -1888,10 +2690,7 @@ function Visuals.ApplySkin(character, classIndex)
 end
 
 return Visuals
-]]></string>
-        </Properties>
-      </Item>
-    </Item>
+]]></string></Properties></Item></Item>
   </Item>
   <Item class="StarterPlayer" referent="13">
     <Properties>
@@ -1901,10 +2700,7 @@ return Visuals
       <Properties>
         <string name="Name">StarterPlayerScripts</string>
       </Properties>
-      <Item class="LocalScript" referent="15">
-        <Properties>
-          <string name="Name">GameClient</string>
-          <string name="Source"><![CDATA[--!nocheck
+      <Item class="LocalScript" referent="GameClient"><Properties><string name="Name">GameClient</string><string name="Source"><![CDATA[--!nocheck
 -- Haupt-Clientskript: verbindet Server-Events mit Kamera, HUD und Effekten
 -- und steuert den Auto-Modus (Held läuft selbst zum nächsten Gegner).
 
@@ -1920,6 +2716,8 @@ local CameraController = require(script.CameraController)
 local Effects = require(script.Effects)
 local Hud = require(script.Hud)
 local SpriteController = require(script.SpriteController)
+local EnemySprites = require(script.EnemySprites)
+local Background = require(script.Background)
 
 local player = Players.LocalPlayer
 
@@ -1932,12 +2730,15 @@ end)
 CameraController.Start()
 Hud.Start()
 SpriteController.Start()
+EnemySprites.Start()
+Background.Start()
 
 local lastHp = nil
 
 Remotes.State.OnClientEvent:Connect(function(state)
 	Hud.SetState(state)
-	SpriteController.SetClass(state.Data.Class)
+	Background.SetStage(state.Data.Stage)
+	SpriteController.SetLook(state.Data.Class, state.Hero)
 	if lastHp and state.HeroHp < lastHp then
 		SpriteController.Play("Hit")
 	end
@@ -2006,12 +2807,105 @@ task.spawn(function()
 		end
 	end
 end)
-]]></string>
-        </Properties>
-        <Item class="ModuleScript" referent="16">
-          <Properties>
-            <string name="Name">CameraController</string>
-            <string name="Source"><![CDATA[--!nocheck
+]]></string></Properties><Item class="ModuleScript" referent="GameClient_Background"><Properties><string name="Name">Background</string><string name="Source"><![CDATA[--!nocheck
+-- Pixel-Hintergrund hinter der Kampfbahn: zwei Ebenen, die sich unterschiedlich schnell bewegen (Parallax).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local SpriteData = require(Shared:WaitForChild("SpriteData"))
+local Config = require(Shared:WaitForChild("Config"))
+
+local player = Players.LocalPlayer
+local Background = {}
+
+local WIDTH = 220 -- Studs, breiter als jeder Bildschirm
+local PIXEL = 1 / 6 -- Studs pro Bildpixel, etwa so groß wie bei den Figuren
+local DEPTH = 37 -- Abstand hinter der Kampfbahn
+local SPEED = { 0.35, 0.8 } -- hintere und vordere Ebene (1 = bewegt sich wie die Welt)
+
+local part, themeKey
+local layers = {} -- { Images, Width }
+
+local function build(key)
+	local data, url = SpriteData.GetBackground(key)
+	themeKey = key
+	if part then
+		part:Destroy()
+		part = nil
+	end
+	layers = {}
+	if not data then
+		return
+	end
+	local height = data[1][4]
+	part = Instance.new("Part")
+	part.Name = "PixelBackground"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(WIDTH, height * PIXEL, 0.2)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Front -- zeigt zur Kamera
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(WIDTH / PIXEL, height)
+	gui.LightInfluence = 0
+	gui.ClipsDescendants = true
+	gui.Parent = part
+	for i, layer in ipairs(data) do
+		local x, y, w, h = table.unpack(layer)
+		local images = {}
+		for n = 0, math.ceil(WIDTH / PIXEL / w) do
+			local image = Instance.new("ImageLabel")
+			image.BackgroundTransparency = 1
+			image.BorderSizePixel = 0
+			image.Size = UDim2.fromOffset(w, h)
+			image.Image = url
+			image.ImageRectOffset = Vector2.new(x, y)
+			image.ImageRectSize = Vector2.new(w, h)
+			image.ResampleMode = Enum.ResamplerMode.Pixelated
+			image.ZIndex = i
+			image.Parent = gui
+			images[n] = image
+		end
+		layers[i] = { Images = images, Width = w }
+	end
+	part.Parent = Workspace
+end
+
+function Background.SetStage(stage)
+	local key = Config.Themes[Config.ThemeIndex(stage)].Key
+	if key ~= themeKey then
+		build(key)
+	end
+end
+
+function Background.Start()
+	RunService:BindToRenderStep("PixelBackground", Enum.RenderPriority.Last.Value, function()
+		local laneZ, laneY = player:GetAttribute("LaneZ"), player:GetAttribute("LaneY")
+		if not part or not laneZ or not laneY then
+			return
+		end
+		-- Die Wand folgt der Kamera, nur ihr Inhalt wird verschoben. +X ist auf dem Bildschirm links.
+		local camX = Workspace.CurrentCamera.CFrame.Position.X
+		part.CFrame = CFrame.new(camX, laneY - 1.5 + part.Size.Y / 2, laneZ + DEPTH)
+		for i, layer in ipairs(layers) do
+			local shift = math.floor(camX / PIXEL * SPEED[i]) % layer.Width - layer.Width
+			for n, image in pairs(layer.Images) do
+				image.Position = UDim2.fromOffset(shift + n * layer.Width, 0)
+			end
+		end
+	end)
+end
+
+return Background
+]]></string></Properties></Item><Item class="ModuleScript" referent="GameClient_CameraController"><Properties><string name="Name">CameraController</string><string name="Source"><![CDATA[--!nocheck
 -- Seitliche 2D-Kamera (Sidescroller-Ansicht) und Bewegung nur nach links/rechts.
 
 local Players = game:GetService("Players")
@@ -2109,13 +3003,7 @@ function CameraController.Start()
 end
 
 return CameraController
-]]></string>
-          </Properties>
-        </Item>
-        <Item class="ModuleScript" referent="17">
-          <Properties>
-            <string name="Name">Effects</string>
-            <string name="Source"><![CDATA[--!nocheck
+]]></string></Properties></Item><Item class="ModuleScript" referent="GameClient_Effects"><Properties><string name="Name">Effects</string><string name="Source"><![CDATA[--!nocheck
 -- Schadenszahlen, Schlag-Effekte, Skill-Explosionen und Verwandlungs-Effekt.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2354,23 +3242,142 @@ function Effects.Skill(info)
 end
 
 return Effects
-]]></string>
-          </Properties>
-        </Item>
-        <Item class="ModuleScript" referent="18">
-          <Properties>
-            <string name="Name">Hud</string>
-            <string name="Source"><![CDATA[--!nocheck
--- Komplette Benutzeroberfläche, per Code gebaut (keine Assets nötig).
+]]></string></Properties></Item><Item class="ModuleScript" referent="GameClient_EnemySprites"><Properties><string name="Name">EnemySprites</string><string name="Source"><![CDATA[--!nocheck
+-- Zeigt die Gegner als animierte 2D-Pixel-Sprites.
+-- Der Server bewegt nur einen unsichtbaren Körper ("Body"), das Bild wird hier gezeichnet.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local SpriteData = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SpriteData"))
+
+local player = Players.LocalPlayer
+local EnemySprites = {}
+
+local WALK_FPS = 10
+local ATTACK_FPS = 9
+local FLASH_TIME = 0.12
+local FLASH_COLOR = Color3.fromRGB(255, 110, 110)
+
+local tracked = {} -- [Model] = Anzeige
+
+local function create(model, body)
+	local isBoss = model:GetAttribute("Boss") == true
+	local sheet, url = SpriteData.GetEnemy(model:GetAttribute("Theme"), isBoss, model:GetAttribute("Variant"))
+	if not sheet then
+		return nil
+	end
+
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "EnemySprite"
+	gui.LightInfluence = 0
+	gui.ClipsDescendants = false
+	gui.Adornee = body
+
+	local image = Instance.new("ImageLabel")
+	image.Size = UDim2.fromScale(1, 1)
+	image.BackgroundTransparency = 1
+	image.ResampleMode = Enum.ResamplerMode.Pixelated
+	image.Image = url
+	image.Parent = gui
+	gui.Parent = body
+
+	local view = { Sheet = sheet, Gui = gui, Image = image, Body = body, Phase = math.random() * 10, FlashUntil = 0 }
+
+	local health = body:FindFirstChild("HealthGui")
+	if health then
+		health.StudsOffset = Vector3.new(0, sheet.Height + sheet.Hover - body.Size.Y / 2 + 0.7, 0)
+		-- kurz rot aufblitzen, wenn der Lebensbalken sinkt
+		local fill = health:FindFirstChild("Fill", true)
+		if fill then
+			fill:GetPropertyChangedSignal("Size"):Connect(function()
+				view.FlashUntil = os.clock() + FLASH_TIME
+			end)
+		end
+	end
+	return view
+end
+
+local function animate(view, heroX, now)
+	local sheet, body = view.Sheet, view.Body
+	local dx = heroX - body.Position.X
+	local attacking = math.abs(dx) <= body.Size.X / 2 + 2
+	local anim = attacking and sheet.Attack or sheet.Walk
+	local index = math.floor(now * (attacking and ATTACK_FPS or WALK_FPS) + view.Phase) % #anim.Frames + 1
+	local x, y = anim.Frames[index][1], anim.Frames[index][2]
+
+	-- +X ist auf dem Bildschirm links, die Bilder schauen nach rechts
+	local flip = dx > 0
+	local w, h, s = anim.W, anim.H, sheet.StudsPerPixel
+	if view.Anim ~= anim or view.Flip ~= flip then
+		view.Anim, view.Flip = anim, flip
+		view.Gui.Size = UDim2.fromScale(w * s, h * s)
+		-- Figur über den Körper, Füße auf den Boden, etwas hinter dem Helden zeichnen
+		view.Gui.StudsOffset = Vector3.new(
+			(w / 2 - anim.AnchorX) * s * (flip and -1 or 1),
+			(anim.AnchorY - h / 2) * s - body.Size.Y / 2 + sheet.Hover,
+			-0.5
+		)
+	end
+	if flip then
+		view.Image.ImageRectOffset = Vector2.new(x + w, y)
+		view.Image.ImageRectSize = Vector2.new(-w, h)
+	else
+		view.Image.ImageRectOffset = Vector2.new(x, y)
+		view.Image.ImageRectSize = Vector2.new(w, h)
+	end
+	view.Image.ImageColor3 = now < view.FlashUntil and FLASH_COLOR or Color3.new(1, 1, 1)
+end
+local function update()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local arenas = Workspace:FindFirstChild("Arenas")
+	local now = os.clock()
+
+	for model in pairs(tracked) do
+		if not model:IsDescendantOf(Workspace) then
+			tracked[model] = nil
+		end
+	end
+	if not arenas then
+		return
+	end
+	for _, arena in ipairs(arenas:GetChildren()) do
+		local enemies = arena:FindFirstChild("Enemies")
+		for _, model in ipairs(enemies and enemies:GetChildren() or {}) do
+			if model:GetAttribute("Sprite") then
+				local body = model:FindFirstChild("Body")
+				if body and not tracked[model] then
+					tracked[model] = create(model, body)
+				end
+				if tracked[model] and root then
+					animate(tracked[model], root.Position.X, now)
+				end
+			end
+		end
+	end
+end
+
+function EnemySprites.Start()
+	RunService:BindToRenderStep("EnemySprites", Enum.RenderPriority.Last.Value, update)
+end
+
+return EnemySprites
+]]></string></Properties></Item><Item class="ModuleScript" referent="GameClient_Hud"><Properties><string name="Name">Hud</string><string name="Source"><![CDATA[--!nocheck
+-- Komplette Benutzeroberfläche im Pixel-Stil, per Code gebaut (keine Assets nötig).
+-- Alle Maße sind für einen 540 Punkte hohen Bildschirm gedacht und werden passend skaliert.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
+local MarketplaceService = game:GetService("MarketplaceService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local NumberFormat = require(Shared:WaitForChild("NumberFormat"))
+local SpriteData = require(Shared:WaitForChild("SpriteData"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 
@@ -2384,17 +3391,35 @@ local skillCooldownEnd = {} -- [skillId] = os.clock() Ende
 local skillCooldownLen = {}
 
 ---------------------------------------------------------------------
--- Hilfsfunktionen
+-- Farben und Bausteine
 ---------------------------------------------------------------------
-local FONT = Enum.Font.FredokaOne
-local DARK = Color3.fromRGB(20, 22, 40)
-local PANEL = Color3.fromRGB(28, 32, 60)
-local ACCENT = Color3.fromRGB(80, 200, 255)
+local FONT = Enum.Font.Arcade
+local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
+local BG = Color3.fromRGB(43, 32, 92) -- Fenster
+local ROW = Color3.fromRGB(58, 46, 112) -- Zeilen und Karten
+local DARK = Color3.fromRGB(26, 20, 58)
+local LINE = Color3.fromRGB(96, 128, 224)
+local GOLD = Color3.fromRGB(255, 184, 48)
+local YELLOW = Color3.fromRGB(222, 178, 50)
+local TITLE = Color3.fromRGB(255, 214, 80)
+local MUTED = Color3.fromRGB(190, 184, 226)
+local GRAY = Color3.fromRGB(98, 90, 128)
+local BLUE = Color3.fromRGB(66, 140, 222)
+local GREEN = Color3.fromRGB(72, 184, 90)
+local RED = Color3.fromRGB(222, 64, 76)
+local PURPLE = Color3.fromRGB(116, 78, 214)
+local PINK = Color3.fromRGB(206, 52, 140)
+local TEAL = Color3.fromRGB(18, 140, 120)
+local ORANGE = Color3.fromRGB(220, 134, 50)
+
+local uiScale = Instance.new("UIScale")
 
 local function make(class, props, children)
 	local inst = Instance.new(class)
-	if class == "UIListLayout" then
+	if class == "UIListLayout" or class == "UIGridLayout" then
 		inst.SortOrder = Enum.SortOrder.LayoutOrder
+	elseif class == "Frame" or class == "ImageLabel" or class == "TextButton" then
+		inst.BorderSizePixel = 0
 	end
 	for k, v in pairs(props or {}) do
 		if k ~= "Parent" then
@@ -2410,72 +3435,171 @@ local function make(class, props, children)
 	return inst
 end
 
-local function corner(r)
-	return make("UICorner", { CornerRadius = UDim.new(0, r or 8) })
-end
-
 local function stroke(color, thickness)
 	return make("UIStroke", {
-		Color = color or Color3.fromRGB(0, 0, 0),
+		Color = color or BLACK,
 		Thickness = thickness or 2,
+		LineJoinMode = Enum.LineJoinMode.Miter, -- eckig, passend zum Pixel-Stil
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	})
 end
 
 local function label(props)
-	props.BackgroundTransparency = props.BackgroundTransparency or 1
-	props.Font = props.Font or FONT
-	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
-	props.TextScaled = props.TextScaled ~= false
+	props.BackgroundTransparency = 1
+	props.Font = FONT
+	props.TextColor3 = props.TextColor3 or WHITE
+	props.TextScaled = true
 	local l = make("TextLabel", props)
-	make("UIStroke", { Thickness = 1.5, Color = Color3.new(0, 0, 0), Parent = l })
+	make("UIStroke", { Thickness = 1.5, Color = BLACK, Parent = l })
 	return l
 end
 
-local function button(props)
-	props.Font = props.Font or FONT
-	props.TextColor3 = props.TextColor3 or Color3.new(1, 1, 1)
-	props.TextScaled = true
-	props.AutoButtonColor = true
-	props.BackgroundColor3 = props.BackgroundColor3 or ACCENT
-	local b = make("TextButton", props, { corner(8), stroke(Color3.fromRGB(0, 0, 0), 2) })
-	make("UIPadding", {
-		PaddingLeft = UDim.new(0, 4),
-		PaddingRight = UDim.new(0, 4),
-		PaddingTop = UDim.new(0, 3),
-		PaddingBottom = UDim.new(0, 3),
-		Parent = b,
-	})
-	return b
+local function leftLabel(props)
+	props.TextXAlignment = Enum.TextXAlignment.Left
+	return label(props)
 end
 
-local function bar(parent, props, color)
-	local bg = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(15, 15, 25),
-		BorderSizePixel = 0,
-		Parent = parent,
-	}, { corner(6), stroke(Color3.new(0, 0, 0), 2) })
-	for k, v in pairs(props) do
-		bg[k] = v
+-- Fläche mit farbigem Rand und feiner heller Kante oben
+local function box(props, color, thickness)
+	props.BackgroundColor3 = props.BackgroundColor3 or ROW
+	local f = make("Frame", props, { stroke(color or BLACK, thickness or 2) })
+	make("Frame", {
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = WHITE,
+		BackgroundTransparency = 0.8,
+		Parent = f,
+	})
+	return f
+end
+
+-- Knopf mit dunkler Unterkante. Liefert { Button, Label, SetText, SetColor }
+local function button(props, text, color, onClick)
+	props.Text = ""
+	props.AutoButtonColor = true
+	local b = make("TextButton", props, { stroke(BLACK, 2) })
+	local shade = make("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 5),
+		BackgroundColor3 = BLACK,
+		BackgroundTransparency = 0.65,
+		Parent = b,
+	})
+	make("Frame", { Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = WHITE, BackgroundTransparency = 0.6, Parent = b })
+	local l = label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, -2),
+		Size = UDim2.new(1, -10, 0.46, 0),
+		Text = text or "",
+		Parent = b,
+	})
+	local entry = { Button = b, Label = l, Shade = shade }
+	function entry.SetText(t)
+		l.Text = t
 	end
-	local fill = make("Frame", {
-		Name = "Fill",
-		BackgroundColor3 = color,
-		BorderSizePixel = 0,
-		Size = UDim2.fromScale(1, 1),
-		Parent = bg,
-	}, { corner(6) })
+	function entry.SetColor(c)
+		b.BackgroundColor3 = c
+	end
+	entry.SetColor(color or BLUE)
+	if onClick then
+		b.MouseButton1Click:Connect(onClick)
+	end
+	return entry
+end
+
+local function bar(props, color, textHeight)
+	props.BackgroundColor3 = DARK
+	local bg = make("Frame", props, { stroke(BLACK, 2) })
+	local fill = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = color, Parent = bg })
+	make("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.fromScale(1, 0.3),
+		BackgroundColor3 = BLACK,
+		BackgroundTransparency = 0.75,
+		Parent = fill,
+	})
 	local text = label({
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 3,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -6, textHeight or 0.75, 0),
 		Text = "",
 		Parent = bg,
 	})
-	return bg, fill, text
+	return fill, text
+end
+
+-- Scroll-Bereich, dessen Höhe dem Layout folgt
+local function scroller(props, layout)
+	props.BackgroundTransparency = 1
+	props.BorderSizePixel = 0
+	props.ScrollBarThickness = 6
+	props.ScrollBarImageColor3 = GOLD
+	props.CanvasSize = UDim2.new()
+	local s = make("ScrollingFrame", props)
+	make("UIPadding", { -- Platz für die Ränder
+		PaddingLeft = UDim.new(0, 3),
+		PaddingTop = UDim.new(0, 3),
+		PaddingRight = UDim.new(0, 12),
+		Parent = s,
+	})
+	layout.Parent = s
+	local function fit()
+		s.CanvasSize = UDim2.fromOffset(0, layout.AbsoluteContentSize.Y / uiScale.Scale + 10)
+	end
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fit)
+	fit()
+	return s
+end
+
+local function list(padding)
+	return make("UIListLayout", { Padding = UDim.new(0, padding or 6) })
+end
+
+-- Pixel-Icon aus dem Icon-Blatt
+local function icon(props, name)
+	props.BackgroundTransparency = 1
+	props.ScaleType = Enum.ScaleType.Fit
+	props.ResampleMode = Enum.ResamplerMode.Pixelated
+	local image = make("ImageLabel", props)
+	if name then
+		SpriteData.SetIcon(image, name)
+	end
+	return image
+end
+
+-- Bild einer Klasse oder eines mythischen Helden (nur die Figur, ohne leeren Rand)
+local function setPortrait(image, classIndex, heroKey)
+	local sheet, url = SpriteData.GetMythic(heroKey)
+	if not sheet then
+		sheet, url = SpriteData.Get(classIndex)
+	end
+	if not sheet or image:GetAttribute("Url") == url then
+		return
+	end
+	image:SetAttribute("Url", url)
+	local x, y, w, h, anchorX, anchorY = SpriteData.Frame(sheet, "Idle", 0)
+	local size = (heroKey and 7 or 6) / sheet.StudsPerPixel * 1.15
+	local x0 = math.clamp(anchorX - size / 2, 0, math.max(w - size, 0))
+	local y0 = math.clamp(anchorY - size, 0, h)
+	image.Image = url
+	image.ImageRectOffset = Vector2.new(x + x0, y + y0)
+	image.ImageRectSize = Vector2.new(math.min(size, w - x0), anchorY - y0)
+end
+
+local function portrait(props, classIndex, heroKey)
+	props.BackgroundTransparency = 1
+	props.ScaleType = Enum.ScaleType.Fit
+	props.ResampleMode = Enum.ResamplerMode.Pixelated
+	local image = make("ImageLabel", props)
+	if classIndex or heroKey then
+		setPortrait(image, classIndex, heroKey)
+	end
+	return image
 end
 
 ---------------------------------------------------------------------
--- Aufbau
+-- Grundgerüst
 ---------------------------------------------------------------------
 local gui = make("ScreenGui", {
 	Name = "HunterHud",
@@ -2483,266 +3607,398 @@ local gui = make("ScreenGui", {
 	IgnoreGuiInset = true,
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 })
+local root = make("Frame", { BackgroundTransparency = 1, Parent = gui }, { uiScale })
 
--- Oben links: Gold / Edelsteine
-local currency = make("Frame", {
-	BackgroundTransparency = 1,
-	Position = UDim2.new(0, 12, 0, 46),
-	Size = UDim2.new(0.28, 0, 0, 64),
-	Parent = gui,
-}, {
-	make("UIListLayout", { Padding = UDim.new(0, 4) }),
-})
-local goldLabel = label({
-	Size = UDim2.new(1, 0, 0, 30),
-	Text = "💰 0",
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = Color3.fromRGB(255, 220, 80),
-	Parent = currency,
-})
-local gemLabel = label({
-	Size = UDim2.new(1, 0, 0, 26),
-	Text = "💎 0",
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = Color3.fromRGB(120, 220, 255),
-	Parent = currency,
-})
-
--- Oben Mitte: Stage + Fortschritt
-local stageLabel = label({
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 44),
-	Size = UDim2.new(0.4, 0, 0, 30),
-	Text = "Stage 1-1",
-	Parent = gui,
-})
-local _, progressFill, progressText = bar(gui, {
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 78),
-	Size = UDim2.new(0.34, 0, 0, 20),
-}, Color3.fromRGB(90, 220, 120))
-
--- Unten links: Level, EXP, HP
-local heroBox = make("Frame", {
-	BackgroundColor3 = DARK,
-	BackgroundTransparency = 0.25,
-	Position = UDim2.new(0, 10, 1, -96),
-	Size = UDim2.new(0.27, 0, 0, 86),
-	Parent = gui,
-}, { corner(10), stroke(ACCENT, 2) })
-local classLabel = label({
-	Position = UDim2.new(0, 8, 0, 4),
-	Size = UDim2.new(1, -16, 0, 22),
-	Text = "Lv. 1  Novize-Jäger",
-	TextXAlignment = Enum.TextXAlignment.Left,
-	Parent = heroBox,
-})
-local _, hpFill, hpText = bar(heroBox, {
-	Position = UDim2.new(0, 8, 0, 30),
-	Size = UDim2.new(1, -16, 0, 22),
-}, Color3.fromRGB(230, 60, 70))
-local _, expFill, expText = bar(heroBox, {
-	Position = UDim2.new(0, 8, 0, 58),
-	Size = UDim2.new(1, -16, 0, 18),
-}, Color3.fromRGB(255, 200, 60))
-
--- Unten Mitte: Skill-Leiste
-local skillBar = make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 1),
-	BackgroundTransparency = 1,
-	Position = UDim2.new(0.57, 0, 1, -12),
-	Size = UDim2.new(0.38, 0, 0, 58),
-	Parent = gui,
-}, {
-	make("UIListLayout", {
-		FillDirection = Enum.FillDirection.Horizontal,
-		HorizontalAlignment = Enum.HorizontalAlignment.Center,
-		Padding = UDim.new(0, 6),
-	}),
-})
-local skillSlots = {}
-for i, cls in ipairs(Config.Classes) do
-	local skill = Config.Skills[cls.Skill]
-	local slot = make("Frame", {
-		Name = cls.Skill,
-		LayoutOrder = i,
-		BackgroundColor3 = DARK,
-		Size = UDim2.fromOffset(52, 52),
-		Parent = skillBar,
-	}, { corner(10), stroke(skill.Color, 2) })
-	local icon = label({
-		Size = UDim2.fromScale(1, 1),
-		Text = skill.Icon,
-		Parent = slot,
-	})
-	local cd = make("Frame", {
-		Name = "Cooldown",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.fromScale(1, 0),
-		BackgroundColor3 = Color3.new(0, 0, 0),
-		BackgroundTransparency = 0.35,
-		BorderSizePixel = 0,
-		ZIndex = 4,
-		Parent = slot,
-	}, { corner(10) })
-	local lock = label({
-		Size = UDim2.fromScale(1, 1),
-		Text = "🔒",
-		ZIndex = 5,
-		Parent = slot,
-	})
-	skillSlots[cls.Skill] = { Frame = slot, Icon = icon, Cooldown = cd, Lock = lock, ClassIndex = i }
+local function rescale()
+	local size = gui.AbsoluteSize
+	if size.X < 1 then
+		return
+	end
+	local s = math.clamp(math.min(size.X / 960, size.Y / 540), 0.4, 2)
+	uiScale.Scale = s
+	root.Size = UDim2.fromScale(1 / s, 1 / s)
 end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(rescale)
 
--- Rechts: Menü-Knöpfe
-local menu = make("Frame", {
-	AnchorPoint = Vector2.new(1, 0.5),
-	BackgroundTransparency = 1,
-	Position = UDim2.new(1, -10, 0.5, 0),
-	Size = UDim2.new(0, 130, 0, 300),
-	Parent = gui,
-}, {
-	make("UIListLayout", { Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center }),
+---------------------------------------------------------------------
+-- Fenster: dunkler Hintergrund, Goldrahmen, Titelband
+---------------------------------------------------------------------
+local dim = make("TextButton", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.fromRGB(10, 4, 24),
+	BackgroundTransparency = 0.4,
+	AutoButtonColor = false,
+	Text = "",
+	Visible = false,
+	ZIndex = 9,
+	Parent = root,
 })
 
 local panels = {}
 local function openPanel(name)
+	local any = false
 	for n, p in pairs(panels) do
-		p.Visible = (n == name) and not p.Visible
+		local show = n == name and not p.Visible
+		p.Visible = show
+		any = any or show
 	end
+	dim.Visible = any
+end
+dim.MouseButton1Click:Connect(function()
+	openPanel(nil)
+end)
+
+local function makeWindow(title, width, height, onClose)
+	local p = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 12),
+		Size = UDim2.fromOffset(width, height),
+		BackgroundColor3 = BG,
+		Active = true, -- Klicks nicht zum Hintergrund durchlassen
+		Visible = false,
+		ZIndex = 10,
+		Parent = root,
+	}, { stroke(GOLD, 4) })
+	for _, c in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do -- goldene Ecken
+		make("Frame", {
+			AnchorPoint = Vector2.new(c[1], c[2]),
+			Position = UDim2.new(c[1], c[1] == 0 and 6 or -6, c[2], c[2] == 0 and 6 or -6),
+			Size = UDim2.fromOffset(5, 5),
+			BackgroundColor3 = TITLE,
+			Parent = p,
+		})
+	end
+	for _, side in ipairs({ -1, 1 }) do -- Enden des Titelbands
+		make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, side * 162, 0, -14),
+			Size = UDim2.fromOffset(28, 36),
+			BackgroundColor3 = Color3.fromRGB(140, 100, 24),
+			ZIndex = 2,
+			Parent = p,
+		}, { stroke(BLACK, 2) })
+	end
+	local ribbon = make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, -22),
+		Size = UDim2.fromOffset(312, 38),
+		BackgroundColor3 = YELLOW,
+		ZIndex = 3,
+		Parent = p,
+	}, { stroke(BLACK, 2) })
+	make("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 6),
+		BackgroundColor3 = BLACK,
+		BackgroundTransparency = 0.75,
+		Parent = ribbon,
+	})
+	label({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, -2),
+		Size = UDim2.new(1, -20, 0, 20),
+		Text = title,
+		Parent = ribbon,
+	})
+	button({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -4, 0, 4),
+		Size = UDim2.fromOffset(38, 38),
+		ZIndex = 4,
+		Parent = p,
+	}, "X", RED, onClose or function()
+		openPanel(nil)
+	end)
+	return p
 end
 
-local menuButtons = {}
-for i, entry in ipairs({
-	{ "Upgrade", "⬆ Upgrade", Color3.fromRGB(80, 200, 120) },
-	{ "Summon", "✨ Beschwören", Color3.fromRGB(190, 90, 255) },
-	{ "Weapons", "🗡 Waffen", Color3.fromRGB(255, 170, 50) },
-	{ "Class", "👑 Klasse", Color3.fromRGB(255, 80, 100) },
-}) do
-	local b = button({
-		LayoutOrder = i,
-		Size = UDim2.new(1, 0, 0, 46),
-		Text = entry[2],
-		BackgroundColor3 = entry[3],
-		Parent = menu,
-	})
-	b.MouseButton1Click:Connect(function()
-		openPanel(entry[1])
-	end)
-	menuButtons[entry[1]] = b
+local function makePanel(name, title, width, height)
+	local p = makeWindow(title, width or 700, height or 410)
+	panels[name] = p
+	return p
 end
+
+-- Reiter oben im Fenster. entries = { { Name, Text }, ... }, liefert Seiten je Name und select(Name)
+local function makeTabs(panel, entries)
+	local pages, buttons = {}, {}
+	local function select(name)
+		for n, page in pairs(pages) do
+			page.Visible = n == name
+			buttons[n].SetColor(n == name and YELLOW or GRAY)
+			buttons[n].Label.TextColor3 = n == name and WHITE or MUTED
+		end
+	end
+	for i, e in ipairs(entries) do
+		buttons[e[1]] = button({
+			Position = UDim2.new((i - 1) / #entries, i == 1 and 14 or 6, 0, 28),
+			Size = UDim2.new(1 / #entries, (i == 1 or i == #entries) and -20 or -12, 0, 34),
+			Parent = panel,
+		}, e[2], GRAY, function()
+			select(e[1])
+		end)
+		pages[e[1]] = make("Frame", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(12, 72),
+			Size = UDim2.new(1, -24, 1, -84),
+			Parent = panel,
+		})
+	end
+	select(entries[1][1])
+	return pages, select
+end
+
+---------------------------------------------------------------------
+-- Oben: Stage-Tafel, AUTO, Währungen
+---------------------------------------------------------------------
+local stageBox = box({
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 12),
+	Size = UDim2.fromOffset(310, 66),
+	BackgroundColor3 = BG,
+	Parent = root,
+}, GOLD, 3)
+local stageLabel = label({
+	Position = UDim2.fromOffset(8, 7),
+	Size = UDim2.new(1, -16, 0, 20),
+	Text = "Stage 1-1",
+	TextColor3 = TITLE,
+	Parent = stageBox,
+})
+local bestLabel = leftLabel({
+	Position = UDim2.fromOffset(10, 32),
+	Size = UDim2.new(0.5, -10, 0, 10),
+	Text = "",
+	TextColor3 = MUTED,
+	Parent = stageBox,
+})
+local powerLabel = label({
+	Position = UDim2.new(0.5, 0, 0, 31),
+	Size = UDim2.new(0.5, -10, 0, 12),
+	Text = "",
+	TextXAlignment = Enum.TextXAlignment.Right,
+	TextColor3 = Color3.fromRGB(255, 150, 50),
+	Parent = stageBox,
+})
+local progressFill, progressText = bar({
+	Position = UDim2.fromOffset(10, 47),
+	Size = UDim2.new(1, -20, 0, 13),
+	Parent = stageBox,
+}, GREEN)
 
 local autoOn = true
-local autoButton = button({
-	LayoutOrder = 10,
-	Size = UDim2.new(1, 0, 0, 40),
-	Text = "AUTO: AN",
-	BackgroundColor3 = Color3.fromRGB(60, 160, 255),
-	Parent = menu,
-})
-autoButton.MouseButton1Click:Connect(function()
+local autoButton
+autoButton = button({
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 86),
+	Size = UDim2.fromOffset(120, 28),
+	Parent = root,
+}, "AUTO: AN", GREEN, function()
 	autoOn = not autoOn
-	autoButton.Text = autoOn and "AUTO: AN" or "AUTO: AUS"
-	autoButton.BackgroundColor3 = autoOn and Color3.fromRGB(60, 160, 255) or Color3.fromRGB(90, 90, 110)
+	autoButton.SetText(autoOn and "AUTO: AN" or "AUTO: AUS")
+	autoButton.SetColor(autoOn and GREEN or GRAY)
 end)
 
 function Hud.IsAuto()
 	return autoOn
 end
 
+local currency = box({
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -14, 0, 12),
+	Size = UDim2.fromOffset(250, 32),
+	BackgroundColor3 = BG,
+	Parent = root,
+}, GOLD, 3)
+local goldLabel = leftLabel({
+	Position = UDim2.fromOffset(34, 9),
+	Size = UDim2.fromOffset(80, 14),
+	Text = "0",
+	TextColor3 = TITLE,
+	Parent = currency,
+})
+local gemLabel = leftLabel({
+	Position = UDim2.fromOffset(146, 9),
+	Size = UDim2.fromOffset(68, 14),
+	Text = "0",
+	TextColor3 = Color3.fromRGB(140, 225, 255),
+	Parent = currency,
+})
+
+icon({ Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(24, 24), Parent = currency }, "Gold")
+icon({ Position = UDim2.fromOffset(118, 4), Size = UDim2.fromOffset(24, 24), Parent = currency }, "Gem")
+
 ---------------------------------------------------------------------
--- Panels
+-- Links: Menü-Kacheln, unten rechts: Beschwören
 ---------------------------------------------------------------------
-local function makePanel(name, title)
-	local p = make("Frame", {
-		Name = name,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.47, 0.52),
-		Size = UDim2.fromScale(0.5, 0.62),
-		BackgroundColor3 = PANEL,
-		Visible = false,
-		ZIndex = 10,
-		Parent = gui,
-	}, { corner(14), stroke(ACCENT, 3), make("UISizeConstraint", { MaxSize = Vector2.new(620, 520) }) })
-	label({
-		Position = UDim2.new(0, 14, 0, 8),
-		Size = UDim2.new(1, -70, 0, 34),
-		Text = title,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 11,
-		Parent = p,
-	})
-	local close = button({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0, 8),
-		Size = UDim2.fromOffset(36, 36),
-		Text = "X",
-		BackgroundColor3 = Color3.fromRGB(220, 60, 60),
-		ZIndex = 11,
-		Parent = p,
-	})
-	close.MouseButton1Click:Connect(function()
-		p.Visible = false
+local tiles = {}
+local function tile(name, text, color, props, iconHeight)
+	props.Parent = root
+	local t = button(props, text, color, function()
+		openPanel(name)
 	end)
-	local content = make("ScrollingFrame", {
-		Name = "Content",
-		Position = UDim2.new(0, 10, 0, 52),
-		Size = UDim2.new(1, -20, 1, -62),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 6,
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		CanvasSize = UDim2.new(),
-		ZIndex = 11,
-		Parent = p,
-	})
-	panels[name] = p
-	return p, content
+	t.Label.AnchorPoint = Vector2.new(0.5, 1)
+	t.Label.Position = UDim2.new(0.5, 0, 1, -8)
+	t.Label.Size = UDim2.new(1, -6, 0, (iconHeight or 0) > 50 and 15 or 10)
+	icon({
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 3),
+		Size = UDim2.new(1, 0, 0, iconHeight or 36),
+		Parent = t.Button,
+	}, name)
+	t.Dot = make("Frame", { -- roter Punkt: hier gibt es etwas zu tun
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -3, 0, 3),
+		Size = UDim2.fromOffset(14, 14),
+		BackgroundColor3 = Color3.fromRGB(255, 70, 80),
+		Visible = false,
+		ZIndex = 3,
+		Parent = t.Button,
+	}, { stroke(BLACK, 2), make("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	tiles[name] = t
 end
 
--- Upgrade-Panel
-local _, upgradeContent = makePanel("Upgrade", "⬆ Upgrades (Gold)")
-make("UIListLayout", { Padding = UDim.new(0, 6), Parent = upgradeContent })
+for i, e in ipairs({
+	{ "Upgrade", "Upgrade", RED },
+	{ "Heroes", "Helden", PURPLE },
+	{ "Weapons", "Waffen", ORANGE },
+	{ "Ranking", "Ränge", TEAL },
+}) do
+	tile(e[1], e[2], e[3], {
+		Position = UDim2.fromOffset(14, 96 + (i - 1) * 70),
+		Size = UDim2.fromOffset(66, 62),
+	})
+end
+tile("Shop", "Geschäft", PINK, {
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 14, 1, -14),
+	Size = UDim2.fromOffset(66, 62),
+})
+tile("Summon", "Beschwören", YELLOW, {
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -14, 1, -14),
+	Size = UDim2.fromOffset(126, 88),
+}, 54)
+tile("Missions", "Missionen", BLUE, {
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -14, 1, -112),
+	Size = UDim2.fromOffset(126, 70),
+}, 42)
+
+---------------------------------------------------------------------
+-- Unten: Heldenkarte und Skills
+---------------------------------------------------------------------
+local bottom = make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, -24, 1, -14),
+	Size = UDim2.fromOffset(640, 78),
+	BackgroundTransparency = 1,
+	Parent = root,
+})
+local heroCard = box({ Size = UDim2.fromOffset(292, 78), BackgroundColor3 = BG, Parent = bottom }, LINE, 3)
+local heroStroke = heroCard:FindFirstChildOfClass("UIStroke")
+local heroFrame = make("Frame", {
+	Position = UDim2.fromOffset(7, 7),
+	Size = UDim2.fromOffset(64, 64),
+	BackgroundColor3 = DARK,
+	Parent = heroCard,
+}, { stroke(BLACK, 2) })
+local heroImage = portrait({ Size = UDim2.fromScale(1, 1), Parent = heroFrame })
+local heroName = leftLabel({
+	Position = UDim2.fromOffset(80, 9),
+	Size = UDim2.fromOffset(140, 13),
+	Text = "",
+	Parent = heroCard,
+})
+local heroLevel = label({
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -8, 0, 10),
+	Size = UDim2.fromOffset(60, 11),
+	Text = "",
+	TextXAlignment = Enum.TextXAlignment.Right,
+	TextColor3 = TITLE,
+	Parent = heroCard,
+})
+local heroVip = label({
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -2),
+	Size = UDim2.new(1, -4, 0, 12),
+	Text = "",
+	TextColor3 = TITLE,
+	Parent = heroFrame,
+})
+local hpFill, hpText = bar({
+	Position = UDim2.fromOffset(80, 28),
+	Size = UDim2.fromOffset(204, 20),
+	Parent = heroCard,
+}, GREEN, 0.6)
+local expFill, expText = bar({
+	Position = UDim2.fromOffset(80, 55),
+	Size = UDim2.fromOffset(204, 14),
+	Parent = heroCard,
+}, BLUE, 0.65)
+
+local skillSlots = {}
+for i, cls in ipairs(Config.Classes) do
+	local skill = Config.Skills[cls.Skill]
+	local slot = box({
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 304 + (i - 1) * 48, 1, 0),
+		Size = UDim2.fromOffset(42, 42),
+		BackgroundColor3 = BG,
+		Parent = bottom,
+	}, skill.Color, 2)
+	local image = icon({ Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), Parent = slot }, cls.Skill)
+	local cd = make("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.fromScale(1, 0),
+		BackgroundColor3 = BLACK,
+		BackgroundTransparency = 0.35,
+		ZIndex = 4,
+		Parent = slot,
+	})
+	local lock = label({
+		Position = UDim2.fromScale(0.2, 0.2),
+		Size = UDim2.fromScale(0.6, 0.6),
+		Text = "🔒",
+		ZIndex = 5,
+		Parent = slot,
+	})
+	skillSlots[cls.Skill] = { Icon = image, Cooldown = cd, Lock = lock, ClassIndex = i }
+end
+
+---------------------------------------------------------------------
+-- Upgrades
+---------------------------------------------------------------------
+local upgradePanel = makePanel("Upgrade", "Upgrades")
+local upgradeContent = scroller({
+	Position = UDim2.fromOffset(12, 28),
+	Size = UDim2.new(1, -24, 1, -40),
+	Parent = upgradePanel,
+}, list(8))
 local upgradeRows = {}
 for i, stat in ipairs(Config.UpgradeOrder) do
 	local u = Config.Upgrades[stat]
-	local row = make("Frame", {
-		LayoutOrder = i,
-		Size = UDim2.new(1, -8, 0, 58),
-		BackgroundColor3 = DARK,
-		ZIndex = 12,
-		Parent = upgradeContent,
-	}, { corner(10) })
-	local title = label({
-		Position = UDim2.new(0, 10, 0, 4),
-		Size = UDim2.new(0.6, 0, 0, 26),
-		Text = u.Icon .. " " .. u.Name,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 13,
-		Parent = row,
-	})
-	local value = label({
-		Position = UDim2.new(0, 10, 0, 32),
-		Size = UDim2.new(0.6, 0, 0, 20),
+	local row = box({ LayoutOrder = i, Size = UDim2.new(1, 0, 0, 62), Parent = upgradeContent })
+	icon({ Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(44, 44), Parent = row }, stat)
+	leftLabel({ Position = UDim2.fromOffset(62, 11), Size = UDim2.new(0.6, -62, 0, 17), Text = u.Name, Parent = row })
+	local value = leftLabel({
+		Position = UDim2.fromOffset(62, 36),
+		Size = UDim2.new(0.6, -62, 0, 13),
 		Text = "",
-		TextColor3 = Color3.fromRGB(180, 220, 255),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 13,
+		TextColor3 = Color3.fromRGB(140, 235, 160),
 		Parent = row,
 	})
 	local buy = button({
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -8, 0.5, 0),
-		Size = UDim2.new(0.34, 0, 0, 44),
-		Text = "",
-		BackgroundColor3 = Color3.fromRGB(80, 200, 120),
-		ZIndex = 13,
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.new(0.3, 0, 0, 44),
 		Parent = row,
-	})
+	}, "", GREEN)
 	-- gedrückt halten = mehrfach kaufen
 	local holding = false
-	buy.MouseButton1Down:Connect(function()
+	buy.Button.MouseButton1Down:Connect(function()
 		holding = true
 		Remotes.Upgrade:FireServer(stat)
 		task.delay(0.35, function()
@@ -2752,101 +4008,282 @@ for i, stat in ipairs(Config.UpgradeOrder) do
 			end
 		end)
 	end)
-	buy.MouseButton1Up:Connect(function()
+	local function release()
 		holding = false
-	end)
-	buy.MouseLeave:Connect(function()
-		holding = false
-	end)
-	upgradeRows[stat] = { Title = title, Value = value, Buy = buy }
+	end
+	buy.Button.MouseButton1Up:Connect(release)
+	buy.Button.MouseLeave:Connect(release)
+	upgradeRows[stat] = { Value = value, Buy = buy }
 end
 
--- Beschwörungs-Panel
-local _, summonContent = makePanel("Summon", "✨ Waffen beschwören")
-local summonInfo = label({
-	Size = UDim2.new(1, 0, 0, 24),
-	Text = "Chancen: Gewöhnlich 50% · Ungewöhnlich 28% · Selten 14% · Episch 6% · Legendär 1.8% · Mythisch 0.2%",
-	TextColor3 = Color3.fromRGB(200, 200, 230),
-	ZIndex = 12,
-	Parent = summonContent,
+---------------------------------------------------------------------
+-- Helden: Klassen und mythische Helden
+---------------------------------------------------------------------
+local heroesPanel = makePanel("Heroes", "Helden")
+local heroPages = makeTabs(heroesPanel, { { "Class", "Klassen" }, { "Mythic", "Mythisch" } })
+local classContent = scroller({ Size = UDim2.fromScale(1, 1), Parent = heroPages.Class }, list(8))
+local mythicContent = scroller({ Size = UDim2.fromScale(1, 1), Parent = heroPages.Mythic }, list(8))
+
+local function heroRow(parent, order, color, classIndex, heroKey, name, kind, info)
+	local row = box({ LayoutOrder = order, Size = UDim2.new(1, 0, 0, 76), Parent = parent }, color)
+	portrait({ Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(74, 68), Parent = row }, classIndex, heroKey)
+	leftLabel({ Position = UDim2.fromOffset(90, 9), Size = UDim2.new(0.7, -96, 0, 16), Text = name, Parent = row })
+	leftLabel({ Position = UDim2.fromOffset(90, 32), Size = UDim2.fromOffset(120, 11), Text = kind, TextColor3 = color, Parent = row })
+	leftLabel({
+		Position = UDim2.fromOffset(90, 52),
+		Size = UDim2.new(0.7, -96, 0, 12),
+		Text = info,
+		TextColor3 = MUTED,
+		Parent = row,
+	})
+	local b = button({
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.new(0.27, 0, 0, 44),
+		Parent = row,
+	}, "", BLUE)
+	return row, b
+end
+
+local classRows = {}
+for i, class in ipairs(Config.Classes) do
+	local skill = Config.Skills[class.Skill]
+	local row, b = heroRow(classContent, i, class.Aura or MUTED, i, nil, class.Name, "Klasse " .. i,
+		string.format("ATK x%g · HP x%g · %s", class.AtkMult, class.HpMult, skill.Name))
+	local fill, text = bar({ Position = UDim2.fromOffset(216, 30), Size = UDim2.new(0.7, -222, 0, 14), Parent = row }, PURPLE)
+	b.Button.MouseButton1Click:Connect(function()
+		if state and i == state.Data.Class + 1 then
+			Remotes.Advance:FireServer()
+		end
+	end)
+	classRows[i] = { Button = b, Fill = fill, Text = text }
+end
+
+---------------------------------------------------------------------
+-- Shop: Karten in drei Reitern
+---------------------------------------------------------------------
+local shopPanel = makePanel("Shop", "Geschäft", 760, 420)
+local shopPages, selectShopTab = makeTabs(shopPanel, {
+	{ "hero", "Helden" },
+	{ "pass", "Spielpässe" },
+	{ "gems", "Edelsteine" },
 })
-local summon1 = button({
-	Position = UDim2.new(0, 0, 0, 32),
-	Size = UDim2.new(0.48, 0, 0, 50),
-	Text = "1x  (" .. Config.SummonCost1 .. " 💎)",
-	BackgroundColor3 = Color3.fromRGB(150, 80, 230),
-	ZIndex = 12,
-	Parent = summonContent,
-})
-local summon10 = button({
-	Position = UDim2.new(0.52, 0, 0, 32),
-	Size = UDim2.new(0.48, 0, 0, 50),
-	Text = "10x  (" .. Config.SummonCost10 .. " 💎)",
-	BackgroundColor3 = Color3.fromRGB(230, 80, 180),
-	ZIndex = 12,
-	Parent = summonContent,
-})
+local shopEntries = {}
+
+local function clickEntry(kind, key)
+	if kind == "hero" and state and state.Heroes[key] then
+		Remotes.Hero:FireServer(key) -- schon gekauft: anlegen oder ablegen
+	else
+		Remotes.Buy:FireServer(kind, key)
+	end
+end
+
+local function addShopButton(kind, key, b)
+	b.Button.MouseButton1Click:Connect(function()
+		clickEntry(kind, key)
+	end)
+	table.insert(shopEntries, { Kind = kind, Key = key, Buy = b })
+end
+
+local prices = {} -- [Art .. Schlüssel] = Preistext
+local function loadPrice(kind, key, item)
+	if item.Id == 0 then
+		prices[kind .. key] = RunService:IsStudio() and "TEST gratis" or nil
+		return
+	end
+	task.spawn(function() -- echten Preis von Roblox holen
+		local infoType = kind == "gems" and Enum.InfoType.Product or Enum.InfoType.GamePass
+		local ok, product = pcall(function()
+			return MarketplaceService:GetProductInfo(item.Id, infoType)
+		end)
+		prices[kind .. key] = ok and product.PriceInRobux and ("R$ " .. product.PriceInRobux) or "Kaufen"
+	end)
+end
+
+local CARD_COLORS = { hero = Color3.fromRGB(58, 18, 40), pass = ROW, gems = Color3.fromRGB(30, 44, 110) }
+
+-- Karte: Bild oben, Name, Beschreibung, Knopf
+local function shopCard(kind, key, item, index, border, picture, name, info, badge)
+	local card = box({
+		Position = UDim2.new((index - 1) / 3, 6, 0, 8),
+		Size = UDim2.new(1 / 3, -12, 1, -34),
+		BackgroundColor3 = CARD_COLORS[kind],
+		Parent = shopPages[kind],
+	}, border, 4)
+	if kind == "hero" then
+		portrait({ Position = UDim2.new(0.5, -62, 0, 26), Size = UDim2.fromOffset(124, 108), Parent = card }, nil, key)
+	else
+		icon({ Position = UDim2.new(0, 0, 0, 34), Size = UDim2.new(1, 0, 0, 90), Parent = card }, picture)
+	end
+	if badge then
+		local tag = make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 2),
+			Size = UDim2.new(0.66, 0, 0, 20),
+			BackgroundColor3 = DARK,
+			Parent = card,
+		}, { stroke(BLACK, 2) })
+		label({ Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), Text = badge, TextColor3 = border, Parent = tag })
+	end
+	label({
+		Position = UDim2.fromOffset(8, 140),
+		Size = UDim2.new(1, -16, 0, 30),
+		Text = name,
+		TextWrapped = true,
+		TextColor3 = TITLE,
+		Parent = card,
+	})
+	local infoLabel = label({
+		Position = UDim2.fromOffset(8, 176),
+		Size = UDim2.new(1, -16, 1, -234),
+		Text = info,
+		TextWrapped = true,
+		TextColor3 = WHITE,
+		Parent = card,
+	})
+	make("UITextSizeConstraint", { MaxTextSize = 14, Parent = infoLabel })
+	local b = button({
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		Size = UDim2.new(1, -20, 0, 42),
+		Parent = card,
+	}, "...", GREEN)
+	addShopButton(kind, key, b)
+	loadPrice(kind, key, item)
+end
+
+local function footer(kind, text)
+	label({
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 11),
+		Text = text,
+		TextColor3 = MUTED,
+		Parent = shopPages[kind],
+	})
+end
+
+for i, key in ipairs(Config.HeroOrder) do
+	local hero = Config.Heroes[key]
+	local info = string.gsub(hero.Info, " · ", "\n")
+	shopCard("hero", key, hero, i, hero.Color, nil, hero.Name, info, "MYTHISCH")
+	local _, b = heroRow(mythicContent, i, hero.Color, nil, key, hero.Name, "Mythisch", hero.Info)
+	addShopButton("hero", key, b)
+end
+footer("hero", "Helden: chierit (CC BY 4.0, angepasst) · Klassen, Monster: LuizMelo (CC0)") -- Namensnennung ist Pflicht
+for i, key in ipairs(Config.PassOrder) do
+	local pass = Config.Passes[key]
+	shopCard("pass", key, pass, i, LINE, "Pass" .. key, pass.Name, pass.Info, "FÜR IMMER")
+end
+footer("pass", "Einmal kaufen, für immer behalten")
+for i, pack in ipairs(Config.GemPacks) do
+	shopCard("gems", i, pack, i, i == #Config.GemPacks and GOLD or LINE, "Pack" .. i, pack.Name,
+		pack.Gems .. " Edelsteine", i == #Config.GemPacks and "BESTER WERT" or nil)
+end
+button({ -- Chancen müssen vor dem Kauf sichtbar sein
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, 2),
+	Size = UDim2.fromOffset(330, 22),
+	Parent = shopPages.gems,
+}, "Beschwörungs-Chancen anzeigen", BLUE, function()
+	openPanel("Summon")
+end)
+
+button({
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -4, 0.5, 0),
+	Size = UDim2.fromOffset(26, 24),
+	Parent = currency,
+}, "+", GREEN, function()
+	selectShopTab("gems")
+	if not panels.Shop.Visible then
+		openPanel("Shop")
+	end
+end)
+
+local function refreshShop()
+	for _, entry in ipairs(shopEntries) do
+		local b, price = entry.Buy, prices[entry.Kind .. entry.Key]
+		if entry.Kind == "hero" and state.Heroes[entry.Key] then
+			local on = state.Hero == entry.Key
+			b.SetText(on and "Ablegen" or "Anlegen")
+			b.SetColor(on and RED or BLUE)
+		elseif entry.Kind == "pass" and state.Passes[entry.Key] then
+			b.SetText("✔ Aktiv")
+			b.SetColor(GRAY)
+		elseif (entry.Kind == "gems" or (entry.Kind == "pass" and entry.Key == "Gems")) and not state.GemsForSale then
+			b.SetText("Hier gesperrt")
+			b.SetColor(GRAY)
+		else
+			b.SetText(price or "Bald")
+			b.SetColor(price and GREEN or GRAY)
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Beschwören
+---------------------------------------------------------------------
+local summonPanel = makePanel("Summon", "Beschwören", 720, 430)
+local totalWeight = 0
+for _, r in pairs(Config.Rarities) do
+	totalWeight += r.Weight
+end
+for i, name in ipairs(Config.RarityOrder) do
+	local r = Config.Rarities[name]
+	local chip = box({
+		Position = UDim2.new((i - 1) / 6, i == 1 and 14 or 6, 0, 30),
+		Size = UDim2.new(1 / 6, (i == 1 or i == 6) and -20 or -12, 0, 40),
+		BackgroundColor3 = DARK,
+		Parent = summonPanel,
+	}, r.Color)
+	label({ Position = UDim2.fromOffset(4, 6), Size = UDim2.new(1, -8, 0, 11), Text = r.Name, TextColor3 = r.Color, Parent = chip })
+	label({
+		Position = UDim2.fromOffset(4, 22),
+		Size = UDim2.new(1, -8, 0, 12),
+		Text = string.format("%g%%", r.Weight / totalWeight * 100),
+		Parent = chip,
+	})
+end
 local summonResults = make("Frame", {
-	Position = UDim2.new(0, 0, 0, 92),
-	Size = UDim2.new(1, 0, 0, 230),
+	Position = UDim2.fromOffset(14, 82),
+	Size = UDim2.new(1, -28, 1, -154),
 	BackgroundTransparency = 1,
-	ZIndex = 12,
-	Parent = summonContent,
+	Parent = summonPanel,
 }, {
-	make("UIGridLayout", {
-		CellSize = UDim2.new(0.19, 0, 0, 104),
-		CellPadding = UDim2.new(0.0125, 0, 0, 8),
-		SortOrder = Enum.SortOrder.LayoutOrder,
-	}),
+	make("UIGridLayout", { CellSize = UDim2.new(0.2, -8, 0.5, -6), CellPadding = UDim2.fromOffset(10, 12) }),
 })
 
-local function weaponCard(parent, id, order, extra)
+local function weaponCard(id, order)
 	local w = Config.Weapons[id]
 	local r = Config.Rarities[w.Rarity]
-	local card = make("Frame", {
+	local card = box({
 		LayoutOrder = order,
-		BackgroundColor3 = r.Color:Lerp(Color3.new(0, 0, 0), 0.55),
-		ZIndex = 13,
-		Parent = parent,
-	}, { corner(8), stroke(r.Color, 3) })
-	label({
-		Size = UDim2.new(1, 0, 0.45, 0),
-		Text = "🗡",
-		ZIndex = 14,
-		Parent = card,
-	})
-	label({
-		Position = UDim2.new(0, 2, 0.45, 0),
-		Size = UDim2.new(1, -4, 0.3, 0),
-		Text = w.Name,
-		ZIndex = 14,
-		Parent = card,
-	})
-	label({
-		Position = UDim2.new(0, 2, 0.75, 0),
-		Size = UDim2.new(1, -4, 0.2, 0),
-		Text = extra or r.Name,
-		TextColor3 = r.Color,
-		ZIndex = 14,
-		Parent = card,
-	})
+		BackgroundColor3 = r.Color:Lerp(DARK, 0.7),
+		Visible = false,
+		Parent = summonResults,
+	}, r.Color, 3)
+	icon({ Position = UDim2.fromScale(0, 0.06), Size = UDim2.fromScale(1, 0.46), Parent = card }, id)
+	label({ Position = UDim2.new(0, 4, 0.54, 0), Size = UDim2.new(1, -8, 0.24, 0), Text = w.Name, TextWrapped = true, Parent = card })
+	label({ Position = UDim2.new(0, 4, 0.82, 0), Size = UDim2.new(1, -8, 0.12, 0), Text = r.Name, TextColor3 = r.Color, Parent = card })
 	return card
 end
 
 local function doSummon(count)
 	local results, err = Remotes.Summon:InvokeServer(count)
+	if not results then
+		if err then -- ohne Text: nur zu schnell geklickt
+			Hud.Notify(err, "bad")
+		end
+		return
+	end
 	for _, c in ipairs(summonResults:GetChildren()) do
 		if c:IsA("Frame") then
 			c:Destroy()
 		end
 	end
-	if not results then
-		Hud.Notify(err or "Nicht genug Edelsteine!", "bad")
-		return
-	end
 	for i, id in ipairs(results) do
-		local card = weaponCard(summonResults, id, i)
-		card.Visible = false
+		local card = weaponCard(id, i)
 		task.delay(i * 0.07, function()
 			card.Visible = true
 		end)
@@ -2856,136 +4293,516 @@ local function doSummon(count)
 		end
 	end
 end
-summon1.MouseButton1Click:Connect(function()
-	doSummon(1)
-end)
-summon10.MouseButton1Click:Connect(function()
-	doSummon(10)
-end)
-
--- Waffen-Panel
-local _, weaponContent = makePanel("Weapons", "🗡 Meine Waffen")
-make("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder, Parent = weaponContent })
-local weaponSummary = label({
-	LayoutOrder = 0,
-	Size = UDim2.new(1, -8, 0, 24),
-	Text = "",
-	TextColor3 = Color3.fromRGB(255, 220, 120),
-	ZIndex = 12,
-	Parent = weaponContent,
-})
-local weaponRows = {}
-
-local function rarityRank(id)
-	local rarity = Config.Weapons[id].Rarity
-	for i, name in ipairs(Config.RarityOrder) do
-		if name == rarity then
-			return i
-		end
-	end
-	return 0
+for i, e in ipairs({ { 1, Config.SummonCost1, BLUE }, { 10, Config.SummonCost10, YELLOW } }) do
+	button({
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new((i - 1) / 2, i == 1 and 14 or 6, 1, -14),
+		Size = UDim2.new(0.5, -20, 0, 48),
+		Parent = summonPanel,
+	}, e[1] .. "x für " .. e[2] .. " Edelsteine", e[3], function()
+		doSummon(e[1])
+	end)
 end
 
+---------------------------------------------------------------------
+-- Waffen: Raster links, Werte und Buffs der gewählten Waffe rechts
+---------------------------------------------------------------------
+local weaponPanel = makePanel("Weapons", "Waffen", 740, 420)
+local weaponSummary = leftLabel({
+	Position = UDim2.fromOffset(16, 28),
+	Size = UDim2.new(0.56, -20, 0, 13),
+	Text = "",
+	TextColor3 = TITLE,
+	Parent = weaponPanel,
+})
+local weaponGrid = scroller({
+	Position = UDim2.fromOffset(12, 50),
+	Size = UDim2.new(0.56, -16, 1, -62),
+	Parent = weaponPanel,
+}, make("UIGridLayout", { CellSize = UDim2.fromOffset(84, 84), CellPadding = UDim2.fromOffset(10, 10) }))
+local weaponDetail = box({
+	Position = UDim2.new(0.56, 6, 0, 30),
+	Size = UDim2.new(0.44, -20, 1, -44),
+	Parent = weaponPanel,
+}, LINE, 3)
+local detailFrame = make("Frame", {
+	Position = UDim2.fromOffset(10, 10),
+	Size = UDim2.fromOffset(74, 74),
+	BackgroundColor3 = DARK,
+	Parent = weaponDetail,
+})
+local detailStroke = stroke(BLACK, 3)
+detailStroke.Parent = detailFrame
+local detailIcon = icon({ Size = UDim2.fromScale(1, 1), Parent = detailFrame })
+local detailName = leftLabel({
+	Position = UDim2.fromOffset(96, 12),
+	Size = UDim2.new(1, -106, 0, 32),
+	Text = "",
+	TextWrapped = true,
+	Parent = weaponDetail,
+})
+local detailRarity = leftLabel({
+	Position = UDim2.fromOffset(96, 58),
+	Size = UDim2.new(1, -106, 0, 12),
+	Text = "",
+	Parent = weaponDetail,
+})
+local detailLines = {}
+for i = 1, 7 do
+	detailLines[i] = leftLabel({
+		Position = UDim2.fromOffset(12, 76 + i * 20),
+		Size = UDim2.new(1, -24, 0, 12),
+		Text = "",
+		Parent = weaponDetail,
+	})
+end
+local detailPassive = leftLabel({
+	Position = UDim2.fromOffset(12, 240),
+	Size = UDim2.new(1, -24, 0, 13),
+	Text = "",
+	TextColor3 = ORANGE,
+	Parent = weaponDetail,
+})
+local detailPassiveInfo = leftLabel({
+	Position = UDim2.fromOffset(12, 260),
+	Size = UDim2.new(1, -24, 0, 42),
+	Text = "",
+	TextWrapped = true,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	Parent = weaponDetail,
+})
+local selectedWeapon = nil
+local equipButton = button({
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 12, 1, -12),
+	Size = UDim2.new(1, -24, 0, 46),
+	Parent = weaponDetail,
+}, "", BLUE, function()
+	if selectedWeapon then
+		Remotes.Equip:FireServer(selectedWeapon)
+	end
+end)
+
+local rarityRank = {}
+for i, name in ipairs(Config.RarityOrder) do
+	rarityRank[name] = i
+end
 local sortedWeaponIds = {}
 for id in pairs(Config.Weapons) do
 	table.insert(sortedWeaponIds, id)
 end
 table.sort(sortedWeaponIds, function(a, b)
-	local ra, rb = rarityRank(a), rarityRank(b)
-	if ra ~= rb then
-		return ra > rb
+	local wa, wb = Config.Weapons[a], Config.Weapons[b]
+	if wa.Rarity ~= wb.Rarity then
+		return rarityRank[wa.Rarity] > rarityRank[wb.Rarity]
 	end
-	return Config.Weapons[a].Equip > Config.Weapons[b].Equip
+	return wa.Equip > wb.Equip
 end)
 
-for i, id in ipairs(sortedWeaponIds) do
-	local w = Config.Weapons[id]
-	local r = Config.Rarities[w.Rarity]
-	local row = make("Frame", {
-		LayoutOrder = i,
-		Size = UDim2.new(1, -8, 0, 64),
-		BackgroundColor3 = DARK,
-		Visible = false,
-		ZIndex = 12,
-		Parent = weaponContent,
-	}, { corner(10), stroke(r.Color, 2) })
-	local name = label({
-		Position = UDim2.new(0, 10, 0, 4),
-		Size = UDim2.new(0.62, 0, 0, 24),
-		Text = w.Name,
-		TextColor3 = r.Color,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		ZIndex = 13,
-		Parent = row,
-	})
-	local info = label({
-		Position = UDim2.new(0, 10, 0, 30),
-		Size = UDim2.new(0.62, 0, 0, 30),
-		Text = "",
-		TextColor3 = Color3.fromRGB(200, 210, 240),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		ZIndex = 13,
-		Parent = row,
-	})
-	local equip = button({
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -8, 0.5, 0),
-		Size = UDim2.new(0.3, 0, 0, 44),
-		Text = "Ausrüsten",
-		BackgroundColor3 = Color3.fromRGB(255, 170, 50),
-		ZIndex = 13,
-		Parent = row,
-	})
-	equip.MouseButton1Click:Connect(function()
-		Remotes.Equip:FireServer(id)
-	end)
-	weaponRows[id] = { Row = row, Name = name, Info = info, Equip = equip }
+local function passiveText(passive)
+	if passive.Type == "Heal" then
+		return "Jeder Grundangriff heilt " .. passive.Value .. "% deiner Leben"
+	end
+	return passive.Chance .. "% Chance pro Angriff: trifft alle Gegner in der Nähe mit ATK x" .. passive.Value
 end
 
--- Klassen-Panel
-local _, classContent = makePanel("Class", "👑 Klassenaufstieg")
-local classCurrent = label({
-	Size = UDim2.new(1, 0, 0, 32),
+local weaponCells = {}
+local function refreshWeapons()
+	local d = state.Data
+	weaponSummary.Text = "Besitz gesamt: ATK +" .. NumberFormat.Percent(state.Stats.OwnBonus)
+	selectedWeapon = selectedWeapon or d.Equipped
+	for id, cell in pairs(weaponCells) do
+		local copies = d.Weapons[id] or 0
+		cell.Icon.ImageTransparency = copies > 0 and 0 or 0.75
+		cell.Level.Text = copies > 0 and "+" .. copies or ""
+		cell.Check.Visible = d.Equipped == id
+		cell.Stroke.Color = id == selectedWeapon and WHITE or cell.Color
+	end
+
+	local w = Config.Weapons[selectedWeapon]
+	local r = Config.Rarities[w.Rarity]
+	local copies = d.Weapons[selectedWeapon] or 0
+	local mult = Config.WeaponMult(math.max(copies, 1))
+	SpriteData.SetIcon(detailIcon, selectedWeapon)
+	detailStroke.Color = r.Color
+	detailName.Text = w.Name
+	detailName.TextColor3 = r.Color
+	detailRarity.Text = r.Name .. (copies > 0 and "  Lv. " .. copies or "")
+	local lines = {
+		"+" .. NumberFormat.Percent(w.Equip * mult) .. " ATK",
+		"+" .. NumberFormat.Percent(w.Own * mult) .. " ATK durch Besitz",
+	}
+	for _, key in ipairs(Config.BuffOrder) do
+		if w.Buffs[key] then
+			table.insert(lines, "+" .. w.Buffs[key] .. "% " .. Config.BuffNames[key])
+		end
+	end
+	for i, l in ipairs(detailLines) do
+		l.Text = lines[i] or ""
+		l.TextColor3 = i > 2 and Color3.fromRGB(130, 240, 150) or WHITE
+	end
+	detailPassive.Text = w.Passive and "PASSIV: " .. w.Passive.Name or ""
+	detailPassiveInfo.Text = w.Passive and passiveText(w.Passive) or ""
+	local equipped = d.Equipped == selectedWeapon
+	equipButton.SetText(copies == 0 and "Noch nicht im Besitz" or equipped and "Angelegt" or "Anlegen")
+	equipButton.SetColor((copies == 0 or equipped) and GRAY or BLUE)
+end
+
+for i, id in ipairs(sortedWeaponIds) do
+	local color = Config.Rarities[Config.Weapons[id].Rarity].Color
+	local cell = make("TextButton", {
+		LayoutOrder = i,
+		Text = "",
+		BackgroundColor3 = color:Lerp(DARK, 0.75),
+		Parent = weaponGrid,
+	})
+	local cellStroke = stroke(color, 3)
+	cellStroke.Parent = cell
+	local image = icon({ Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -16, 1, -16), Parent = cell }, id)
+	local level = label({
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -5, 1, -5),
+		Size = UDim2.fromOffset(60, 12),
+		Text = "",
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Parent = cell,
+	})
+	local check = label({
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.fromOffset(18, 18),
+		Text = "✔",
+		TextColor3 = Color3.fromRGB(110, 255, 130),
+		Visible = false,
+		Parent = cell,
+	})
+	cell.MouseButton1Click:Connect(function()
+		selectedWeapon = id
+		refreshWeapons()
+	end)
+	weaponCells[id] = { Icon = image, Level = level, Check = check, Stroke = cellStroke, Color = color }
+end
+
+---------------------------------------------------------------------
+-- Missionen
+---------------------------------------------------------------------
+local missionPanel = makePanel("Missions", "Missionen", 720, 430)
+local missionTime = label({
+	Position = UDim2.fromOffset(14, 26),
+	Size = UDim2.new(1, -28, 0, 12),
 	Text = "",
-	TextColor3 = Color3.fromRGB(255, 220, 120),
-	ZIndex = 12,
-	Parent = classContent,
+	TextColor3 = TITLE,
+	Parent = missionPanel,
 })
-local classNext = label({
-	Position = UDim2.new(0, 0, 0, 40),
-	Size = UDim2.new(1, 0, 0, 90),
-	Text = "",
-	TextWrapped = true,
-	ZIndex = 12,
-	Parent = classContent,
+local RANK_COLORS = {
+	Einfach = Color3.fromRGB(120, 230, 210),
+	Mittel = Color3.fromRGB(170, 170, 255),
+	Schwer = Color3.fromRGB(255, 130, 140),
+	Bonus = TITLE,
+}
+local missionRows = {}
+local function missionRow(index, key, picture, name, rank, goal, gems)
+	local row = box({
+		Position = UDim2.fromOffset(16, 46 + (#missionRows) * 62),
+		Size = UDim2.new(1, -32, 0, 54),
+		BackgroundColor3 = key == "Bonus" and Color3.fromRGB(96, 44, 70) or ROW,
+		Parent = missionPanel,
+	}, Color3.fromRGB(190, 140, 60))
+	icon({ Position = UDim2.fromOffset(8, 7), Size = UDim2.fromOffset(40, 40), Parent = row }, picture)
+	leftLabel({ Position = UDim2.fromOffset(58, 9), Size = UDim2.fromOffset(230, 15), Text = name, Parent = row })
+	leftLabel({ Position = UDim2.fromOffset(58, 33), Size = UDim2.fromOffset(230, 11), Text = rank, TextColor3 = RANK_COLORS[rank], Parent = row })
+	local fill, text = bar({ Position = UDim2.fromOffset(300, 18), Size = UDim2.fromOffset(150, 18), Parent = row }, Color3.fromRGB(80, 200, 160))
+	icon({ Position = UDim2.fromOffset(464, 14), Size = UDim2.fromOffset(26, 26), Parent = row }, "Gem")
+	leftLabel({ Position = UDim2.fromOffset(494, 19), Size = UDim2.fromOffset(56, 16), Text = "+" .. gems, TextColor3 = TITLE, Parent = row })
+	local b = button({
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(124, 40),
+		Parent = row,
+	}, "", BLUE, function()
+		Remotes.Mission:FireServer(index)
+	end)
+	table.insert(missionRows, { Key = key, Goal = goal, Fill = fill, Text = text, Button = b })
+end
+for i, m in ipairs(Config.Missions) do
+	missionRow(i, m.Key, m.Icon, m.Name, m.Rank, m.Goal, m.Gems)
+end
+missionRow("Bonus", "Bonus", "Shop", "Alle einsammeln", "Bonus", #Config.Missions, Config.MissionBonus)
+
+local function refreshMissions()
+	local m = state.Data.Missions
+	local claimed, ready = 0, false
+	for _, mission in ipairs(Config.Missions) do
+		claimed += m.Claimed[mission.Key] and 1 or 0
+	end
+	for _, row in ipairs(missionRows) do
+		local value = math.min(row.Key == "Bonus" and claimed or m.Progress[row.Key] or 0, row.Goal)
+		row.Fill.Size = UDim2.fromScale(value / row.Goal, 1)
+		row.Text.Text = value .. " / " .. row.Goal
+		if m.Claimed[row.Key] then
+			row.Button.SetText("✔ Erledigt")
+			row.Button.SetColor(GRAY)
+		elseif value >= row.Goal then
+			ready = true
+			row.Button.SetText("Einsammeln")
+			row.Button.SetColor(GREEN)
+		else
+			row.Button.SetText("Offen")
+			row.Button.SetColor(GRAY)
+		end
+	end
+	tiles.Missions.Dot.Visible = ready
+	local left = 86400 - os.time() % 86400
+	missionTime.Text = string.format("Neue Missionen in %d Std. %02d Min.", math.floor(left / 3600), math.floor(left / 60) % 60)
+end
+
+---------------------------------------------------------------------
+-- Rechts: Spieler auf diesem Server
+---------------------------------------------------------------------
+local playersButton = button({
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -14, 0, 54),
+	Size = UDim2.fromOffset(170, 32),
+	Parent = root,
+}, "Spieler", PURPLE)
+playersButton.Label.Position = UDim2.new(0.5, 0, 0.5, -2)
+playersButton.Label.Size = UDim2.new(1, -80, 0, 13)
+icon({ Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(26, 26), Parent = playersButton.Button }, "Players")
+local countBox = box({
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -6, 0.5, -2),
+	Size = UDim2.fromOffset(32, 20),
+	BackgroundColor3 = YELLOW,
+	Parent = playersButton.Button,
 })
-local advanceButton = button({
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 140),
-	Size = UDim2.new(0.6, 0, 0, 56),
-	Text = "AUFSTEIGEN",
-	BackgroundColor3 = Color3.fromRGB(255, 80, 100),
-	ZIndex = 12,
-	Parent = classContent,
+local countLabel = label({ Position = UDim2.fromOffset(3, 4), Size = UDim2.new(1, -6, 1, -7), Text = "1", Parent = countBox })
+local function updateCount()
+	countLabel.Text = tostring(#Players:GetPlayers())
+end
+Players.PlayerAdded:Connect(updateCount)
+Players.PlayerRemoving:Connect(function()
+	task.defer(updateCount)
+end)
+updateCount()
+
+local playersPanel = make("Frame", {
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -14, 0, 94),
+	Size = UDim2.new(0, 330, 1, -210),
+	BackgroundColor3 = BG,
+	Active = true,
+	Visible = false,
+	ZIndex = 8,
+	Parent = root,
+}, { stroke(GOLD, 4) })
+local playersTitle = leftLabel({
+	Position = UDim2.fromOffset(12, 12),
+	Size = UDim2.new(1, -60, 0, 14),
+	Text = "Auf diesem Server",
+	TextColor3 = TITLE,
+	Parent = playersPanel,
 })
-advanceButton.MouseButton1Click:Connect(function()
-	Remotes.Advance:FireServer()
+local playersList = scroller({
+	Position = UDim2.fromOffset(10, 38),
+	Size = UDim2.new(1, -16, 1, -48),
+	Parent = playersPanel,
+}, list(8))
+button({
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, -4, 0, 4),
+	Size = UDim2.fromOffset(30, 30),
+	ZIndex = 3,
+	Parent = playersPanel,
+}, "X", RED, function()
+	playersPanel.Visible = false
+end)
+playersButton.Button.MouseButton1Click:Connect(function()
+	playersPanel.Visible = not playersPanel.Visible
 end)
 
+local VIP_COLORS = { ORANGE, Color3.fromRGB(110, 200, 255), Color3.fromRGB(255, 90, 200) }
+local function showPlayers(result)
+	for _, c in ipairs(playersList:GetChildren()) do
+		if c:IsA("Frame") then
+			c:Destroy()
+		end
+	end
+	playersTitle.Text = "Auf diesem Server (" .. #result .. ")"
+	for i, entry in ipairs(result) do
+		local vip = VIP_COLORS[entry.Vip]
+		local row = box({
+			LayoutOrder = i,
+			Size = UDim2.new(1, 0, 0, 62),
+			BackgroundColor3 = vip and vip:Lerp(DARK, 0.75) or ROW,
+			Parent = playersList,
+		}, vip or (entry.Me and GOLD or BLACK), vip and 3 or 2)
+		local frame = make("Frame", {
+			Position = UDim2.fromOffset(6, 6),
+			Size = UDim2.fromOffset(50, 50),
+			BackgroundColor3 = DARK,
+			Parent = row,
+		}, { stroke(BLACK, 2) })
+		portrait({ Size = UDim2.fromScale(1, 1), Parent = frame }, entry.Class, entry.Hero)
+		local right = vip and -132 or -72
+		leftLabel({ Position = UDim2.fromOffset(66, 11), Size = UDim2.new(1, right, 0, 14), Text = entry.Name, Parent = row })
+		leftLabel({
+			Position = UDim2.fromOffset(66, 38),
+			Size = UDim2.new(1, right, 0, 12),
+			Text = "Lv. " .. entry.Level .. "  Macht " .. short(entry.Power),
+			TextColor3 = MUTED,
+			Parent = row,
+		})
+		if vip then
+			icon({ Position = UDim2.new(1, -52, 0, 4), Size = UDim2.fromOffset(40, 34), Parent = row }, "Vip")
+			label({ Position = UDim2.new(1, -60, 0, 41), Size = UDim2.fromOffset(56, 14), Text = "VIP " .. entry.Vip, TextColor3 = vip:Lerp(WHITE, 0.4), Parent = row })
+		end
+	end
+end
+
+---------------------------------------------------------------------
+-- Rangliste
+---------------------------------------------------------------------
+local rankingPanel = makePanel("Ranking", "Rangliste")
+local rankingInfo = label({
+	Position = UDim2.fromOffset(14, 28),
+	Size = UDim2.new(1, -28, 0, 14),
+	Text = "Lädt ...",
+	TextColor3 = TITLE,
+	Parent = rankingPanel,
+})
+local rankingContent = scroller({
+	Position = UDim2.fromOffset(12, 50),
+	Size = UDim2.new(1, -24, 1, -62),
+	Parent = rankingPanel,
+}, list(7))
+local MEDALS = { "🥇", "🥈", "🥉" }
+
+local function showRanking(result)
+	for _, c in ipairs(rankingContent:GetChildren()) do
+		if c:IsA("Frame") then
+			c:Destroy()
+		end
+	end
+	rankingInfo.Text = result.Place and ("Dein Platz: " .. result.Place)
+		or ("Du bist noch nicht in den Top " .. result.Size)
+	for i, entry in ipairs(result.Top) do
+		local row = box({
+			LayoutOrder = i,
+			Size = UDim2.new(1, 0, 0, 38),
+			BackgroundColor3 = entry.Me and Color3.fromRGB(86, 66, 170) or ROW,
+			Parent = rankingContent,
+		}, entry.Me and GOLD or BLACK)
+		for _, column in ipairs({
+			{ 0.01, 0.1, MEDALS[i] or (i .. "."), Enum.TextXAlignment.Center },
+			{ 0.13, 0.44, entry.Name, Enum.TextXAlignment.Left },
+			{ 0.59, 0.22, "Stage " .. Config.StageLabel(entry.Stage), Enum.TextXAlignment.Left },
+			{ 0.83, 0.15, "Lv. " .. entry.Level, Enum.TextXAlignment.Right },
+		}) do
+			label({
+				AnchorPoint = Vector2.new(0, 0.5),
+				Position = UDim2.fromScale(column[1], 0.5),
+				Size = UDim2.new(column[2], 0, 0, MEDALS[i] == column[3] and 24 or 14),
+				Text = column[3],
+				TextXAlignment = column[4],
+				Parent = row,
+			})
+		end
+	end
+end
+
+-- beim Öffnen laden und offen regelmäßig auffrischen
+local function keepLoading(panel, remote, seconds, show)
+	local current = 0 -- beendet alte Schleifen, wenn das Fenster neu geöffnet wird
+	panel:GetPropertyChangedSignal("Visible"):Connect(function()
+		current += 1
+		local round = current
+		while panel.Visible and round == current do
+			local ok, result = pcall(function()
+				return remote:InvokeServer()
+			end)
+			if ok and result and round == current then
+				show(result)
+			end
+			task.wait(seconds)
+		end
+	end)
+end
+keepLoading(rankingPanel, Remotes.Ranking, 10, showRanking)
+keepLoading(playersPanel, Remotes.Players, 5, showPlayers)
+
+---------------------------------------------------------------------
+-- Willkommen zurück (Offline-Belohnung)
+---------------------------------------------------------------------
+local offlineDone = false
+local offlinePanel
+local function collectOffline()
+	offlineDone = true
+	offlinePanel.Visible = false
+	dim.Visible = false
+	Remotes.Collect:FireServer()
+end
+offlinePanel = makeWindow("Willkommen zurück!", 480, 300, collectOffline)
+local offlineText = label({
+	Position = UDim2.fromOffset(24, 38),
+	Size = UDim2.new(1, -48, 0, 44),
+	Text = "",
+	TextWrapped = true,
+	Parent = offlinePanel,
+})
+local offlineGold = label({
+	Position = UDim2.fromOffset(24, 100),
+	Size = UDim2.new(1, -48, 0, 40),
+	Text = "",
+	TextColor3 = TITLE,
+	Parent = offlinePanel,
+})
+local offlineInfo = label({
+	Position = UDim2.fromOffset(24, 158),
+	Size = UDim2.new(1, -48, 0, 40),
+	Text = "",
+	TextWrapped = true,
+	TextColor3 = MUTED,
+	Parent = offlinePanel,
+})
+button({
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -22),
+	Size = UDim2.fromOffset(220, 54),
+	Parent = offlinePanel,
+}, "🎁 Sammeln", GREEN, collectOffline)
+
+local function refreshOffline()
+	local offline = state.Offline
+	if offlineDone or not offline or offlinePanel.Visible then
+		return
+	end
+	openPanel(nil)
+	local minutes = math.floor(offline.Seconds / 60)
+	offlineText.Text = string.format("Während du weg warst, hat dein Held %d Std. %02d Min. weitergekämpft",
+		math.floor(minutes / 60), minutes % 60)
+	offlineGold.Text = "💰 +" .. short(offline.Gold)
+	offlineInfo.Text = string.format("%s Gold pro Stunde, bis zu %d Stunden. Höhere Stages bringen mehr!",
+		short(offline.PerHour), Config.OfflineMaxSeconds / 3600)
+	offlinePanel.Visible = true
+	dim.Visible = true
+end
+
+---------------------------------------------------------------------
 -- Benachrichtigungen (große Schrift in der Mitte)
+---------------------------------------------------------------------
 local notifyHolder = make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),
 	BackgroundTransparency = 1,
-	Position = UDim2.new(0.5, 0, 0, 110),
-	Size = UDim2.new(0.6, 0, 0, 200),
-	Parent = gui,
+	Position = UDim2.new(0.5, 0, 0, 124),
+	Size = UDim2.new(0.62, 0, 0, 200),
+	ZIndex = 20, -- vor den Menüs
+	Parent = root,
 }, {
-	make("UIListLayout", { Padding = UDim.new(0, 4), HorizontalAlignment = Enum.HorizontalAlignment.Center }),
+	make("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center }),
 })
 
 local NOTIFY_COLORS = {
-	info = Color3.fromRGB(255, 255, 255),
+	info = WHITE,
+	win = Color3.fromRGB(120, 255, 140),
 	good = Color3.fromRGB(120, 255, 140),
 	bad = Color3.fromRGB(255, 110, 110),
 	boss = Color3.fromRGB(255, 60, 60),
@@ -2993,20 +4810,23 @@ local NOTIFY_COLORS = {
 	awaken = Color3.fromRGB(255, 170, 255),
 }
 
+-- Kampf-Meldungen stören nicht, solange ein Fenster offen ist
+local FIGHT_KINDS = { boss = true, level = true, win = true }
+
 function Hud.Notify(text, kind)
+	if FIGHT_KINDS[kind] and dim.Visible then
+		return
+	end
 	local big = kind == "boss" or kind == "awaken"
 	local l = label({
-		Size = UDim2.new(1, 0, 0, big and 48 or 30),
+		Size = UDim2.new(1, 0, 0, big and 30 or 18),
 		Text = text,
 		TextColor3 = NOTIFY_COLORS[kind] or NOTIFY_COLORS.info,
 		Parent = notifyHolder,
 	})
 	task.delay(big and 2.5 or 1.8, function()
 		TweenService:Create(l, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
-		local s = l:FindFirstChildOfClass("UIStroke")
-		if s then
-			TweenService:Create(s, TweenInfo.new(0.4), { Transparency = 1 }):Play()
-		end
+		TweenService:Create(l:FindFirstChildOfClass("UIStroke"), TweenInfo.new(0.4), { Transparency = 1 }):Play()
 		task.wait(0.45)
 		l:Destroy()
 	end)
@@ -3015,40 +4835,67 @@ end
 ---------------------------------------------------------------------
 -- Aktualisieren
 ---------------------------------------------------------------------
-local function refresh()
-	if not state then
-		return
+local function refreshClasses(d)
+	local ready = false
+	for i, row in ipairs(classRows) do
+		local class, b = Config.Classes[i], row.Button
+		row.Fill.Size = UDim2.fromScale(math.min(d.Level / class.Level, 1), 1)
+		row.Text.Text = "Lv. " .. math.min(d.Level, class.Level) .. " / " .. class.Level
+		if i <= d.Class then
+			b.SetText(i == d.Class and "Aktuell" or "✔")
+			b.SetColor(GRAY)
+		elseif i == d.Class + 1 then
+			local ok = d.Level >= class.Level and d.Gold >= class.Cost
+			ready = ok
+			b.SetText(ok and "Aufsteigen" or "💰 " .. short(class.Cost))
+			b.SetColor(ok and GREEN or GRAY)
+		else
+			b.SetText("🔒 " .. short(class.Cost))
+			b.SetColor(GRAY)
+		end
 	end
+	tiles.Heroes.Dot.Visible = ready
+end
+
+local function refresh()
 	local d, s = state.Data, state.Stats
 	local class = Config.Classes[d.Class]
+	local hero = Config.Heroes[state.Hero or ""]
 
-	goldLabel.Text = "💰 " .. short(d.Gold)
-	gemLabel.Text = "💎 " .. short(d.Gems)
+	goldLabel.Text = short(d.Gold)
+	gemLabel.Text = short(d.Gems)
 
-	local theme = Config.Themes[Config.ThemeIndex(d.Stage)]
-	stageLabel.Text = "Stage " .. Config.StageLabel(d.Stage) .. " · " .. theme.Name
+	stageLabel.Text = "Stage " .. Config.StageLabel(d.Stage) .. " · " .. Config.Themes[Config.ThemeIndex(d.Stage)].Name
+	bestLabel.Text = "BESTE " .. Config.StageLabel(d.MaxStage)
+	powerLabel.Text = "MACHT " .. short(s.Power)
 	if state.BossActive then
-		progressFill.BackgroundColor3 = Color3.fromRGB(255, 70, 70)
+		progressFill.BackgroundColor3 = RED
 		progressFill.Size = UDim2.fromScale(state.BossTimeLeft / Config.BossTime, 1)
-		progressText.Text = string.format("BOSS  %.1fs", state.BossTimeLeft)
+		progressText.Text = string.format("BOSS %.1fs", state.BossTimeLeft)
 	else
-		progressFill.BackgroundColor3 = Color3.fromRGB(90, 220, 120)
+		progressFill.BackgroundColor3 = GREEN
 		progressFill.Size = UDim2.fromScale(math.min(state.Kills / Config.KillsPerStage, 1), 1)
-		progressText.Text = state.Kills .. " / " .. Config.KillsPerStage
+		progressText.Text = "BOSS IN " .. math.max(Config.KillsPerStage - state.Kills, 0)
 	end
 
-	classLabel.Text = "Lv. " .. d.Level .. "  " .. class.Name
+	-- Heldenkarte
+	setPortrait(heroImage, d.Class, state.Hero)
+	heroName.Text = hero and hero.Name or class.Name
+	heroName.TextColor3 = hero and hero.Color:Lerp(WHITE, 0.4) or WHITE
+	heroStroke.Color = hero and hero.Color or LINE
+	heroLevel.Text = "Lv. " .. d.Level
+	heroVip.Text = state.Vip > 0 and "VIP " .. state.Vip or ""
 	hpFill.Size = UDim2.fromScale(math.clamp(state.HeroHp / s.MaxHp, 0, 1), 1)
 	hpText.Text = short(state.HeroHp) .. " / " .. short(s.MaxHp)
 	local expPct = math.clamp(d.Exp / state.ExpNeeded, 0, 1)
 	expFill.Size = UDim2.fromScale(expPct, 1)
 	expText.Text = string.format("EXP %.1f%%", expPct * 100)
 
-	-- Skills
-	for skillId, slot in pairs(skillSlots) do
+	for _, slot in pairs(skillSlots) do
 		slot.Lock.Visible = d.Class < slot.ClassIndex
-		slot.Icon.TextTransparency = d.Class < slot.ClassIndex and 0.7 or 0
+		slot.Icon.ImageTransparency = d.Class < slot.ClassIndex and 0.7 or 0
 	end
+	tiles.Summon.Dot.Visible = d.Gems >= Config.SummonCost10
 
 	-- Upgrades
 	local values = {
@@ -3060,62 +4907,22 @@ local function refresh()
 	}
 	for stat, row in pairs(upgradeRows) do
 		local lvl = d.Upgrades[stat] or 0
-		local u = Config.Upgrades[stat]
-		row.Title.Text = u.Icon .. " " .. u.Name .. "  Lv." .. lvl
-		row.Value.Text = values[stat]
-		if lvl >= u.Max then
-			row.Buy.Text = "MAX"
-			row.Buy.BackgroundColor3 = Color3.fromRGB(90, 90, 110)
+		row.Value.Text = "Lv. " .. lvl .. "   " .. values[stat]
+		if lvl >= Config.Upgrades[stat].Max then
+			row.Buy.SetText("MAX")
+			row.Buy.SetColor(GRAY)
 		else
 			local cost = Config.UpgradeCost(stat, lvl)
-			row.Buy.Text = "💰 " .. short(cost)
-			row.Buy.BackgroundColor3 = d.Gold >= cost and Color3.fromRGB(80, 200, 120) or Color3.fromRGB(110, 110, 130)
+			row.Buy.SetText("💰 " .. short(cost))
+			row.Buy.SetColor(d.Gold >= cost and GREEN or GRAY)
 		end
 	end
 
-	-- Waffen
-	weaponSummary.Text = "Besitzeffekt gesamt: ATK +" .. NumberFormat.Percent(s.OwnBonus)
-	for id, row in pairs(weaponRows) do
-		local copies = d.Weapons[id] or 0
-		row.Row.Visible = copies > 0
-		if copies > 0 then
-			local w = Config.Weapons[id]
-			local mult = Config.WeaponMult(copies)
-			row.Name.Text = w.Name .. "  Lv." .. copies
-			row.Info.Text = "Ausrüstungseffekt: ATK +"
-				.. NumberFormat.Percent(w.Equip * mult)
-				.. "\nBesitzeffekt: ATK +"
-				.. NumberFormat.Percent(w.Own * mult)
-			local equipped = d.Equipped == id
-			row.Equip.Text = equipped and "Ausgerüstet" or "Ausrüsten"
-			row.Equip.BackgroundColor3 = equipped and Color3.fromRGB(90, 90, 110) or Color3.fromRGB(255, 170, 50)
-		end
-	end
-
-	-- Klasse
-	classCurrent.Text = "Aktuell: " .. class.Name .. "  (ATK x" .. short(class.AtkMult) .. ")"
-	local nextClass = Config.Classes[d.Class + 1]
-	if nextClass then
-		local skill = Config.Skills[nextClass.Skill]
-		classNext.Text = string.format(
-			"Nächste Klasse: %s\nBenötigt: Lv. %d  ·  💰 %s\nBonus: ATK x%s · HP x%s · neuer Skill: %s %s",
-			nextClass.Name,
-			nextClass.Level,
-			short(nextClass.Cost),
-			short(nextClass.AtkMult),
-			short(nextClass.HpMult),
-			skill.Icon,
-			skill.Name
-		)
-		local ok = d.Level >= nextClass.Level and d.Gold >= nextClass.Cost
-		advanceButton.Visible = true
-		advanceButton.BackgroundColor3 = ok and Color3.fromRGB(255, 80, 100) or Color3.fromRGB(110, 110, 130)
-		menuButtons.Class.Text = ok and "👑 Klasse ❗" or "👑 Klasse"
-	else
-		classNext.Text = "Du hast die höchste Klasse erreicht!"
-		advanceButton.Visible = false
-		menuButtons.Class.Text = "👑 Klasse"
-	end
+	refreshWeapons()
+	refreshMissions()
+	refreshClasses(d)
+	refreshShop()
+	refreshOffline()
 end
 
 function Hud.SetState(newState)
@@ -3134,27 +4941,19 @@ end
 
 function Hud.Start()
 	gui.Parent = player:WaitForChild("PlayerGui")
+	rescale()
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
 		for skillId, slot in pairs(skillSlots) do
 			local endTime = skillCooldownEnd[skillId]
-			if endTime and endTime > now then
-				slot.Cooldown.Size = UDim2.fromScale(1, (endTime - now) / skillCooldownLen[skillId])
-			else
-				slot.Cooldown.Size = UDim2.fromScale(1, 0)
-			end
+			local left = endTime and math.max(endTime - now, 0) / skillCooldownLen[skillId] or 0
+			slot.Cooldown.Size = UDim2.fromScale(1, left)
 		end
 	end)
 end
 
 return Hud
-]]></string>
-          </Properties>
-        </Item>
-        <Item class="ModuleScript" referent="19">
-          <Properties>
-            <string name="Name">SpriteController</string>
-            <string name="Source"><![CDATA[--!nocheck
+]]></string></Properties></Item><Item class="ModuleScript" referent="GameClient_SpriteController"><Properties><string name="Name">SpriteController</string><string name="Source"><![CDATA[--!nocheck
 -- Zeigt den Helden als flaches 2D-Pixel-Sprite und spielt die Animationen ab.
 -- Der normale 3D-Avatar wird dabei nur ausgeblendet (er macht weiter die Bewegung).
 
@@ -3170,10 +4969,12 @@ local SpriteController = {}
 
 local FPS = { Idle = 8, Run = 12 }
 local ACTION_TIME = { Attack1 = 0.32, Attack2 = 0.45, Hit = 0.25 }
+local MYTHIC_TIME = { Attack1 = 0.45, Attack2 = 1, Hit = 0.3 } -- große Angriffe brauchen mehr Zeit
 local PRIORITY = { Hit = 1, Attack1 = 2, Attack2 = 3 }
 
 local gui, image
 local classIndex = 1
+local heroKey = nil -- mythischer Held
 local action, actionStart = nil, 0
 
 local function ensureGui()
@@ -3194,20 +4995,34 @@ local function ensureGui()
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
 
-function SpriteController.SetClass(index)
-	classIndex = index
+function SpriteController.SetLook(index, hero)
+	classIndex, heroKey = index, hero
+end
+
+-- Liefert (Sheet, Bild-Adresse, Zeiten je Aktion)
+local function currentSheet()
+	local sheet, url = SpriteData.GetMythic(heroKey)
+	if sheet then
+		return sheet, url, MYTHIC_TIME
+	end
+	sheet, url = SpriteData.Get(classIndex)
+	return sheet, url, ACTION_TIME
 end
 
 function SpriteController.IsActive()
-	return SpriteData.Get(classIndex) ~= nil
+	return (currentSheet()) ~= nil
 end
 
 -- name: "Attack1", "Attack2" oder "Hit"
 function SpriteController.Play(name)
 	local now = os.clock()
-	local running = action and now - actionStart < ACTION_TIME[action]
+	local _, _, times = currentSheet()
+	local running = action and now - actionStart < times[action]
 	if running and PRIORITY[action] > PRIORITY[name] then
 		return
+	end
+	if running and action == name and times == MYTHIC_TIME then
+		return -- lange Angriffe zu Ende zeigen
 	end
 	action, actionStart = name, now
 end
@@ -3221,7 +5036,7 @@ local function hideBody(character)
 end
 
 local function update()
-	local sheet, url = SpriteData.Get(classIndex)
+	local sheet, url, times = currentSheet()
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -3239,23 +5054,20 @@ local function update()
 	local now = os.clock()
 	local name, frame
 	if action then
-		local t = (now - actionStart) / ACTION_TIME[action]
+		local t = (now - actionStart) / times[action]
 		if t < 1 then
 			name = action
-			frame = math.floor(t * sheet.Anims[name].Count)
+			frame = math.floor(t * (sheet.Anims[name].Count or #sheet.Anims[name]))
 		else
 			action = nil
 		end
 	end
 	if not name then
 		name = math.abs(root.AssemblyLinearVelocity.X) > 2 and "Run" or "Idle"
-		frame = math.floor(now * FPS[name]) % sheet.Anims[name].Count
+		frame = math.floor(now * FPS[name]) % (sheet.Anims[name].Count or #sheet.Anims[name])
 	end
 
-	local index = sheet.Anims[name].Start + frame
-	local w, h = sheet.FrameW, sheet.FrameH
-	local x = (index % sheet.Cols) * w
-	local y = math.floor(index / sheet.Cols) * h
+	local x, y, w, h, anchorX, anchorY = SpriteData.Frame(sheet, name, frame)
 
 	-- Die Kamera schaut nach +Z, dadurch ist +X auf dem Bildschirm links.
 	-- Die Bilder schauen nach rechts und werden für +X gespiegelt.
@@ -3275,10 +5087,10 @@ local function update()
 	local s = sheet.StudsPerPixel
 	local legs = humanoid.RigType == Enum.HumanoidRigType.R6 and 2 or humanoid.HipHeight
 	local feet = legs + root.Size.Y / 2
-	local offsetX = (w / 2 - sheet.AnchorX) * s
+	local offsetX = (w / 2 - anchorX) * s
 	gui.Adornee = root
 	gui.Size = UDim2.fromScale(w * s, h * s)
-	gui.StudsOffset = Vector3.new(flip and -offsetX or offsetX, (sheet.AnchorY - h / 2) * s - feet, 0)
+	gui.StudsOffset = Vector3.new(flip and -offsetX or offsetX, (anchorY - h / 2) * s - feet, 0)
 end
 
 function SpriteController.Start()
@@ -3286,10 +5098,7 @@ function SpriteController.Start()
 end
 
 return SpriteController
-]]></string>
-          </Properties>
-        </Item>
-      </Item>
+]]></string></Properties></Item></Item>
     </Item>
   </Item>
   <Item class="Workspace" referent="20">

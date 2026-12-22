@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local SpriteData = require(ReplicatedStorage.Shared:WaitForChild("SpriteData"))
 
 local Arena = {}
 
@@ -173,6 +174,7 @@ function Arena.ApplyTheme(arena, themeIndex)
 	end
 	for _, p in ipairs(arena.Themed.Hill) do
 		p.Color = t.Hill
+		p.Transparency = SpriteData.GetBackground(t.Key) and 1 or 0
 		p.Material = Enum.Material.SmoothPlastic
 	end
 	Arena.PlaceDecor(arena, t)
@@ -268,6 +270,27 @@ function Arena.MakeEnemy(arena, themeIndex, isBoss)
 
 	local model = Instance.new("Model")
 	model.Name = isBoss and "Boss" or "Enemy"
+
+	-- 2D-Sprite: nur ein unsichtbarer Körper, das Bild zeichnet EnemySprites auf dem Client
+	local variants = SpriteData.EnemyVariants(t.Key, isBoss)
+	if variants > 0 then
+		local body = part({
+			Name = "Body",
+			Size = Vector3.new(size, size, size),
+			Transparency = 1,
+			CanCollide = false,
+			CanTouch = false,
+			CastShadow = false,
+			Parent = model,
+		})
+		model.PrimaryPart = body
+		model:SetAttribute("Sprite", true)
+		model:SetAttribute("Theme", t.Key)
+		model:SetAttribute("Boss", isBoss)
+		model:SetAttribute("Variant", math.random(1, variants))
+		addHealthBar(body, size, isBoss)
+		return model, size
+	end
 
 	-- Blender-Modell benutzen, falls vorhanden
 	local set = asset("Enemies", t.Key)

@@ -31,8 +31,14 @@ local function defaultData()
 		Upgrades = upgrades,
 		Weapons = { rusty = 1 },
 		Equipped = "rusty",
+		Hero = "", -- angelegter mythischer Held ("" = keiner)
 		LastOnline = os.time(),
+		OfflineGold = 0, -- noch nicht eingesammelte Offline-Belohnung
+		OfflineSeconds = 0,
 		TotalSummons = 0,
+		Missions = { Day = 0, Progress = {}, Claimed = {} }, -- tägliche Missionen
+		Finished = false, -- Endboss besiegt
+		Receipts = {}, -- zuletzt gutgeschriebene Käufe
 	}
 end
 
@@ -75,9 +81,10 @@ function DataService.Load(player)
 	return defaultData(), false
 end
 
+-- Liefert true, wenn wirklich gespeichert wurde
 function DataService.Save(player, data, canSave)
 	if not canSave or not store or not data then
-		return
+		return false
 	end
 	data.LastOnline = os.time()
 	local key = "player_" .. player.UserId
@@ -87,6 +94,7 @@ function DataService.Save(player, data, canSave)
 	if not ok then
 		warn("[DataService] Speichern fehlgeschlagen: " .. tostring(err))
 	end
+	return ok
 end
 
 function DataService.IsStudio()

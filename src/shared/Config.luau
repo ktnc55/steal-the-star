@@ -17,7 +17,9 @@ Config.StartGems = 300
 Config.SummonCost1 = 50
 Config.SummonCost10 = 450
 Config.OfflineMaxSeconds = 8 * 3600
+Config.OfflineRate = 0.15 -- Anteil vom normalen Gold, solange man weg ist
 Config.MaxLevel = 300
+Config.FinalStage = 100 -- Endboss (10-10), danach geht es endlos weiter
 
 -- Arena (jeder Spieler bekommt seine eigene Bahn)
 Config.ArenaLength = 400
@@ -32,16 +34,28 @@ function Config.ExpToNext(level)
 	return 20 * 1.15 ^ (level - 1)
 end
 
-function Config.EnemyHp(stage)
-	return 25 * 1.22 ^ (stage - 1)
+-- Spieltempo: ohne Käufe ca. 30 Stunden, mit Pässen und Edelsteinen ca. 6, mit mythischem Helden ca. 2-3 Stunden bis zum Endboss.
+-- Nach Änderungen hier (oder bei Klassen, Waffen, Upgrades) mit tools/simulate_balance.py nachmessen!
+-- Wachstum je Stage, ein Wert pro Welt (danach gilt der letzte)
+local HP_GROWTH = { 1.645, 1.578, 1.513, 1.451, 1.391, 1.334, 1.279, 1.227, 1.176, 1.128 }
+local ATK_GROWTH = { 1.306, 1.288, 1.269, 1.251, 1.233, 1.216, 1.199, 1.181, 1.165, 1.148 }
+
+local function curve(base, growth)
+	local values = { base }
+	return function(stage)
+		for s = #values + 1, stage do
+			local world = math.min(math.floor((s - 2) / 10) + 1, #growth)
+			values[s] = values[s - 1] * growth[world]
+		end
+		return values[stage]
+	end
 end
 
-function Config.EnemyAtk(stage)
-	return 4 * 1.17 ^ (stage - 1)
-end
+Config.EnemyHp = curve(25, HP_GROWTH)
+Config.EnemyAtk = curve(4, ATK_GROWTH)
 
 function Config.GoldPerKill(stage)
-	return 6 * 1.18 ^ (stage - 1)
+	return 6 * 1.15 ^ (stage - 1)
 end
 
 function Config.ExpPerKill(stage)
@@ -55,6 +69,7 @@ end
 ---------------------------------------------------------------------
 -- Upgrades (kosten Gold)
 ---------------------------------------------------------------------
+Config.UpgradePower = 1.06 -- ATK/HP-Faktor je Upgrade-Stufe
 Config.UpgradeOrder = { "Atk", "Hp", "CritChance", "CritDmg", "AtkSpeed" }
 
 Config.Upgrades = {
@@ -88,12 +103,12 @@ Config.Skills = {
 ---------------------------------------------------------------------
 Config.Classes = {
 	{ Name = "Novize-Jäger", Level = 1, Cost = 0, AtkMult = 1, HpMult = 1, Skill = "slash", Aura = nil },
-	{ Name = "Klingenläufer", Level = 10, Cost = 1e3, AtkMult = 3, HpMult = 2, Skill = "whirl", Aura = Color3.fromRGB(80, 230, 255) },
-	{ Name = "Sturmjäger", Level = 25, Cost = 3e4, AtkMult = 12, HpMult = 6, Skill = "thunder", Aura = Color3.fromRGB(255, 240, 80) },
-	{ Name = "Schattenschnitter", Level = 45, Cost = 2e6, AtkMult = 60, HpMult = 25, Skill = "rift", Aura = Color3.fromRGB(170, 70, 255) },
-	{ Name = "Flammenherrscher", Level = 70, Cost = 5e8, AtkMult = 400, HpMult = 120, Skill = "inferno", Aura = Color3.fromRGB(255, 120, 30) },
-	{ Name = "Sternenklinge", Level = 100, Cost = 1e12, AtkMult = 4000, HpMult = 1000, Skill = "starfall", Aura = Color3.fromRGB(150, 200, 255) },
-	{ Name = "Leerenkaiser", Level = 150, Cost = 1e17, AtkMult = 80000, HpMult = 15000, Skill = "void", Aura = Color3.fromRGB(200, 20, 60) },
+	{ Name = "Klingenläufer", Level = 12, Cost = 1e3, AtkMult = 2.5, HpMult = 2.5, Skill = "whirl", Aura = Color3.fromRGB(80, 230, 255) },
+	{ Name = "Sturmjäger", Level = 27, Cost = 2e4, AtkMult = 6, HpMult = 6, Skill = "thunder", Aura = Color3.fromRGB(255, 240, 80) },
+	{ Name = "Schattenschnitter", Level = 44, Cost = 2e5, AtkMult = 15, HpMult = 15, Skill = "rift", Aura = Color3.fromRGB(170, 70, 255) },
+	{ Name = "Flammenherrscher", Level = 60, Cost = 2e6, AtkMult = 40, HpMult = 40, Skill = "inferno", Aura = Color3.fromRGB(255, 120, 30) },
+	{ Name = "Sternenklinge", Level = 76, Cost = 2e7, AtkMult = 100, HpMult = 100, Skill = "starfall", Aura = Color3.fromRGB(150, 200, 255) },
+	{ Name = "Leerenkaiser", Level = 92, Cost = 2e8, AtkMult = 250, HpMult = 250, Skill = "void", Aura = Color3.fromRGB(200, 20, 60) },
 }
 
 -- Alle Skills, die eine Klasse (inkl. vorheriger Klassen) besitzt
@@ -121,25 +136,53 @@ Config.Rarities = {
 
 -- Equip = ATK-Bonus in %, wenn ausgerüstet
 -- Own   = ATK-Bonus in %, nur weil man die Waffe besitzt (zählt für alle Waffen)
+-- Buffs in %, Passive = besonderer Effekt bei Grundangriffen; beides zählt nur für die ausgerüstete Waffe
+--   Heal: heilt Value % der max. HP   Splash: Chance %, trifft alle Gegner in der Nähe mit ATK x Value
 Config.Weapons = {
-	rusty = { Name = "Rostiges Schwert", Rarity = "Common", Equip = 20, Own = 2, Length = 3.5 },
-	dagger = { Name = "Eisendolch", Rarity = "Common", Equip = 30, Own = 3, Length = 2.5 },
-	spear = { Name = "Holzspeer", Rarity = "Common", Equip = 40, Own = 4, Length = 5 },
-	steel = { Name = "Stahlklinge", Rarity = "Uncommon", Equip = 120, Own = 10, Length = 4 },
-	axe = { Name = "Jägerbeil", Rarity = "Uncommon", Equip = 160, Own = 14, Length = 3.5 },
-	silver = { Name = "Silberspeer", Rarity = "Uncommon", Equip = 200, Own = 18, Length = 5.5 },
-	frost = { Name = "Frostzahn", Rarity = "Rare", Equip = 600, Own = 50, Length = 4.5 },
-	ember = { Name = "Glutklinge", Rarity = "Rare", Equip = 800, Own = 65, Length = 4.5 },
-	storm = { Name = "Sturmlanze", Rarity = "Rare", Equip = 1000, Own = 80, Length = 6 },
-	bloodmoon = { Name = "Blutmond-Sense", Rarity = "Epic", Equip = 5000, Own = 300, Length = 6 },
-	thunderfang = { Name = "Donnerfang", Rarity = "Epic", Equip = 7000, Own = 420, Length = 5 },
-	ghost = { Name = "Geisterklinge", Rarity = "Epic", Equip = 9000, Own = 550, Length = 5.5 },
-	dragon = { Name = "Drachenseele", Rarity = "Legendary", Equip = 60000, Own = 2500, Length = 6.5 },
-	starbreaker = { Name = "Sternenbrecher", Rarity = "Legendary", Equip = 90000, Own = 3500, Length = 7 },
-	hellfire = { Name = "Höllenfeuer-Katana", Rarity = "Legendary", Equip = 120000, Own = 5000, Length = 6 },
-	voidfang = { Name = "Leerenfang", Rarity = "Mythic", Equip = 1000000, Own = 40000, Length = 8 },
-	eternity = { Name = "Ewigkeitsklinge", Rarity = "Mythic", Equip = 1500000, Own = 60000, Length = 8.5 },
+	rusty = { Name = "Rostiges Schwert", Rarity = "Common", Equip = 10, Own = 1, Length = 3.5, Buffs = {} },
+	dagger = { Name = "Eisendolch", Rarity = "Common", Equip = 15, Own = 1.5, Length = 2.5, Buffs = { Crit = 2 } },
+	spear = { Name = "Holzspeer", Rarity = "Common", Equip = 20, Own = 2, Length = 5, Buffs = { Hp = 5 } },
+	steel = { Name = "Stahlklinge", Rarity = "Uncommon", Equip = 35, Own = 3, Length = 4, Buffs = { Hp = 10 } },
+	axe = { Name = "Jägerbeil", Rarity = "Uncommon", Equip = 45, Own = 4, Length = 3.5, Buffs = { CritDmg = 15 } },
+	silver = { Name = "Silberspeer", Rarity = "Uncommon", Equip = 55, Own = 5, Length = 5.5, Buffs = { Boss = 8 } },
+	frost = { Name = "Frostzahn", Rarity = "Rare", Equip = 80, Own = 7, Length = 4.5, Buffs = { Skill = 12, Hp = 10 } },
+	ember = { Name = "Glutklinge", Rarity = "Rare", Equip = 95, Own = 8, Length = 4.5, Buffs = { CritDmg = 25, Crit = 3 } },
+	storm = { Name = "Sturmlanze", Rarity = "Rare", Equip = 110, Own = 9, Length = 6, Buffs = { Skill = 15, Boss = 8 } },
+	bloodmoon = { Name = "Blutmond-Sense", Rarity = "Epic", Equip = 160, Own = 14, Length = 6, Buffs = { Hp = 20, CritDmg = 25 },
+		Passive = { Name = "Blutdurst", Type = "Heal", Chance = 100, Value = 1.5 },
+	},
+	thunderfang = { Name = "Donnerfang", Rarity = "Epic", Equip = 190, Own = 16, Length = 5, Buffs = { Crit = 6, Skill = 18 },
+		Passive = { Name = "Kettenblitz", Type = "Splash", Chance = 20, Value = 2, Fx = "thunder" },
+	},
+	ghost = { Name = "Geisterklinge", Rarity = "Epic", Equip = 220, Own = 18, Length = 5.5, Buffs = { CritDmg = 35, Boss = 12 },
+		Passive = { Name = "Seelenraub", Type = "Heal", Chance = 100, Value = 2 },
+	},
+	dragon = { Name = "Drachenseele", Rarity = "Legendary", Equip = 350, Own = 30, Length = 6.5, Buffs = { Skill = 30, Hp = 25, Boss = 15 },
+		Passive = { Name = "Drachenatem", Type = "Splash", Chance = 25, Value = 3, Fx = "inferno" },
+	},
+	starbreaker = { Name = "Sternenbrecher", Rarity = "Legendary", Equip = 400, Own = 34, Length = 7, Buffs = { Boss = 35, CritDmg = 40, Hp = 20 },
+		Passive = { Name = "Sternenregen", Type = "Splash", Chance = 25, Value = 3, Fx = "starfall" },
+	},
+	hellfire = { Name = "Höllenfeuer-Katana", Rarity = "Legendary", Equip = 450, Own = 38, Length = 6, Buffs = { Crit = 10, CritDmg = 60, Skill = 20 },
+		Passive = { Name = "Höllenglut", Type = "Splash", Chance = 30, Value = 3, Fx = "inferno" },
+	},
+	voidfang = { Name = "Leerenfang", Rarity = "Mythic", Equip = 700, Own = 60, Length = 8, Buffs = { Skill = 50, Boss = 35, CritDmg = 50 },
+		Passive = { Name = "Leerenriss", Type = "Splash", Chance = 35, Value = 4, Fx = "rift" },
+	},
+	eternity = { Name = "Ewigkeitsklinge", Rarity = "Mythic", Equip = 850, Own = 75, Length = 8.5, Buffs = { Crit = 15, CritDmg = 80, Boss = 40, Hp = 40 },
+		Passive = { Name = "Ewige Klinge", Type = "Splash", Chance = 40, Value = 4, Fx = "starfall" },
+	},
 }
+
+Config.BuffOrder = { "Crit", "CritDmg", "Skill", "Boss", "Hp" }
+Config.BuffNames = {
+	Crit = "Krit-Chance",
+	CritDmg = "Krit-Schaden",
+	Skill = "Skill-Schaden",
+	Boss = "Schaden an Bossen",
+	Hp = "Leben",
+}
+Config.SplashRadius = 16
 
 -- Duplikate erhöhen das Waffenlevel: +50 % Effekt pro zusätzlicher Kopie
 function Config.WeaponMult(copies)
@@ -149,6 +192,55 @@ function Config.WeaponMult(copies)
 	return 1 + 0.5 * (copies - 1)
 end
 
+---------------------------------------------------------------------
+-- Tägliche Missionen (neu um 0 Uhr UTC), Belohnung in Edelsteinen
+---------------------------------------------------------------------
+Config.Missions = {
+	{ Key = "Kills", Name = "Besiege Gegner", Rank = "Einfach", Goal = 200, Gems = 15, Icon = "Kills" },
+	{ Key = "Upgrades", Name = "Kaufe Upgrades", Rank = "Einfach", Goal = 30, Gems = 15, Icon = "Upgrade" },
+	{ Key = "Bosses", Name = "Besiege Bosse", Rank = "Mittel", Goal = 10, Gems = 20, Icon = "Boss" },
+	{ Key = "Summons", Name = "Beschwöre Waffen", Rank = "Mittel", Goal = 10, Gems = 20, Icon = "Summon" },
+	{ Key = "Skills", Name = "Setze Skills ein", Rank = "Schwer", Goal = 500, Gems = 30, Icon = "thunder" },
+}
+Config.MissionBonus = 50 -- wenn alle Missionen eingesammelt sind
+
+-- VIP-Stufe nach Anzahl gekaufter Pässe und Helden (nur Anzeige)
+Config.VipSteps = { 1, 3, 6 }
+function Config.VipLevel(owned)
+	local level = 0
+	for i, need in ipairs(Config.VipSteps) do
+		if owned >= need then
+			level = i
+		end
+	end
+	return level
+end
+
+---------------------------------------------------------------------
+-- Shop (Robux)
+-- >>> HIER DIE IDs EINTRAGEN <<< (create.roblox.com > Awakened Hunters > Monetarisierung)
+-- Bei Id = 0 kann man den Artikel nur in Roblox Studio testen (kostenlos), im echten Spiel steht "Bald".
+-- Den Preis legst du auf der Roblox-Seite fest, "Vorschlag" ist nur eine Notiz.
+---------------------------------------------------------------------
+Config.PassOrder = { "Gold", "Exp", "Gems" }
+Config.Passes = {
+	Gold = { Id = 2130265198, Name = "2x Gold", Icon = "💰", Info = "Für immer doppeltes Gold", Mult = 2, Vorschlag = 199 },
+	Exp = { Id = 2129434772, Name = "2x EXP", Icon = "⭐", Info = "Für immer doppelte Erfahrung", Mult = 2, Vorschlag = 199 },
+	Gems = { Id = 2132538893, Name = "2x Edelsteine", Icon = "💎", Info = "Für immer doppelte Boss-Edelsteine", Mult = 2, Vorschlag = 299 },
+}
+-- Mythische Helden (Pässe): eigenes Aussehen und starker Buff, solange der Held angelegt ist.
+-- Atk/Hp = Faktor, SkillCd = Faktor auf die Skill-Abklingzeit (0.5 = doppelt so oft)
+Config.HeroOrder = { "Fire", "Crystal", "Tide" }
+Config.Heroes = {
+	Fire = { Id = 2131698848, Name = "Ignar, der Höllenritter", Info = "Angriff x3 · Leben x2", Atk = 3, Hp = 2, SkillCd = 1, Color = Color3.fromRGB(255, 90, 30), Vorschlag = 639 },
+	Crystal = { Id = 2129657179, Name = "Korund, der Kristallkoloss", Info = "Angriff x2 · Leben x6", Atk = 2, Hp = 6, SkillCd = 1, Color = Color3.fromRGB(90, 230, 190), Vorschlag = 559 },
+	Tide = { Id = 2132352787, Name = "Nerida, die Gezeitenkönigin", Info = "Angriff x2 · Leben x2 · Skills doppelt so oft", Atk = 2, Hp = 2, SkillCd = 0.5, Color = Color3.fromRGB(70, 140, 255), Vorschlag = 719 },
+}
+Config.GemPacks = {
+	{ Id = 3750043329, Name = "Beutel", Gems = 500, Vorschlag = 99 },
+	{ Id = 3750043524, Name = "Truhe", Gems = 1000, Vorschlag = 179 },
+	{ Id = 3750043779, Name = "Drachenschatz", Gems = 2500, Vorschlag = 399 },
+}
 ---------------------------------------------------------------------
 -- Welten (wechseln alle 10 Stages)
 ---------------------------------------------------------------------

@@ -74,7 +74,7 @@ function Visuals.UpdateWeapon(character, weaponId)
 	model.Parent = character
 end
 
-function Visuals.UpdateAura(character, classIndex)
+function Visuals.UpdateAura(character, classIndex, heroKey)
 	if not character then
 		return
 	end
@@ -91,13 +91,18 @@ function Visuals.UpdateAura(character, classIndex)
 		oldLight:Destroy()
 	end
 	local class = Config.Classes[classIndex]
-	if not class or not class.Aura then
+	local hero = Config.Heroes[heroKey or ""]
+	local color = hero and hero.Color or class and class.Aura
+	if not color then
 		return
+	end
+	if hero then
+		classIndex = #Config.Classes -- mythische Helden leuchten immer am stärksten
 	end
 
 	local aura = Instance.new("ParticleEmitter")
 	aura.Name = "HunterAura"
-	aura.Color = ColorSequence.new(class.Aura)
+	aura.Color = ColorSequence.new(color)
 	aura.LightEmission = 1
 	aura.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.3),
@@ -112,11 +117,12 @@ function Visuals.UpdateAura(character, classIndex)
 	aura.Speed = NumberRange.new(2, 4)
 	aura.SpreadAngle = Vector2.new(20, 20)
 	aura.EmissionDirection = Enum.NormalId.Top
+	aura.ZOffset = -2 -- hinter dem 2D-Sprite zeichnen, sonst verdeckt die Aura den Helden
 	aura.Parent = root
 
 	local light = Instance.new("PointLight")
 	light.Name = "HunterLight"
-	light.Color = class.Aura
+	light.Color = color
 	light.Range = 8 + classIndex
 	light.Brightness = 2
 	light.Parent = root

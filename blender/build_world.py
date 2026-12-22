@@ -296,12 +296,13 @@ def export_set(name, pieces, preview_name):
     return sizes
 
 
-for theme, fn in ENEMIES:
-    lib.clear_scene()
-    normal = fn(False)
-    normal.name = "Enemy"
-    boss = fn(True)
-    boss.name = "Boss"
-    export_set("Enemies_" + theme, [normal, boss], "Enemies_" + theme + ".png")
-    lib.clear_scene()
-    export_set("Decor_" + theme, build_decor(theme), "Decor_" + theme + ".png")
+if __name__ == "__main__":
+    for theme, fn in ENEMIES:
+        lib.clear_scene()
+        normal = fn(False)
+        normal.name = "Enemy"
+        boss = fn(True)
+        boss.name = "Boss"
+        export_set("Enemies_" + theme, [normal, boss], "Enemies_" + theme + ".png")
+        lib.clear_scene()
+        export_set("Decor_" + theme, build_decor(theme), "Decor_" + theme + ".png")

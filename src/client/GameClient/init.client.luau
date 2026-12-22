@@ -14,6 +14,8 @@ local CameraController = require(script.CameraController)
 local Effects = require(script.Effects)
 local Hud = require(script.Hud)
 local SpriteController = require(script.SpriteController)
+local EnemySprites = require(script.EnemySprites)
+local Background = require(script.Background)
 
 local player = Players.LocalPlayer
 
@@ -26,12 +28,15 @@ end)
 CameraController.Start()
 Hud.Start()
 SpriteController.Start()
+EnemySprites.Start()
+Background.Start()
 
 local lastHp = nil
 
 Remotes.State.OnClientEvent:Connect(function(state)
 	Hud.SetState(state)
-	SpriteController.SetClass(state.Data.Class)
+	Background.SetStage(state.Data.Stage)
+	SpriteController.SetLook(state.Data.Class, state.Hero)
 	if lastHp and state.HeroHp < lastHp then
 		SpriteController.Play("Hit")
 	end
