@@ -64,6 +64,10 @@ function DataService.Load(player)
 			return defaultData(), true
 		end
 		warn("[DataService] Laden fehlgeschlagen (Versuch " .. attempt .. "): " .. tostring(result))
+		local msg = string.lower(tostring(result))
+		if string.find(msg, "api", 1, true) and string.find(msg, "studio", 1, true) then
+			break -- in Studio ist der Speicher-Zugriff aus: nicht unnötig warten
+		end
 		task.wait(1.5 * attempt)
 	end
 	-- Laden ging schief: mit Standarddaten spielen, aber NICHT speichern,

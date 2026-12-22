@@ -1,22 +1,12 @@
-# Nächste Schritte (gemerkt am 21.12.2026)
-
-## Offen: 2D-Pixel-Sprites statt 3D-Modelle
-Ziel: Look wie in Hunter Raid / Pixel-Anime-Spielen (handgezeichnete 2D-Pixel-Art-Sprites).
-
-Wenn der PC verfügbar ist:
-1. Freie Sprite-Pakete herunterladen (nur CC0 oder "kommerziell erlaubt", Lizenz prüfen!).
-   Möglichst vom selben Zeichner, damit der Stil einheitlich ist.
-   - Anime Warrior (paledwisp): https://paledwisp.itch.io/anime-warrior
-   - Medieval Warrior Pack 2 (LuizMelo, CC0): https://luizmelo.itch.io/medieval-warrior-pack-2
-   - Fantasy Warrior (LuizMelo): https://luizmelo.itch.io/fantasy-warrior
-   - Hero Swordsman (OpenGameArt, CC0): https://opengameart.org/content/hero-swordsman
-   - Samurai animated (OpenGameArt, CC0): https://opengameart.org/content/samurai-animated
-   - Animated Character Base – Swordsman (CC0): https://kiddolink.itch.io/animated-character-base
-2. ZIP-Dateien an Claude schicken (itch.io/OpenGameArt sind in der Cloud-Umgebung gesperrt).
-3. Claude: Lizenz prüfen, Sprite-Sheets zuschneiden, Sprite-Animationssystem bauen
-   (Stehen, Laufen, Angriff, Skill), Figuren pro Klasse umfärben.
-4. Danach: freie Pakete für Gegner und Pixel-Hintergründe suchen.
+# Nächste Schritte (Stand 22.12.2026)
 
 ## Fertig
-- Spiel-Grundsystem (Auto-Kampf, Stages, Bosse, Upgrades, Beschwörung, Klassen, HUD, Speichern)
-- 3D-Anime-Skins, Gegner und Deko aus Blender (assets/), als Alternative/Fallback
+- Spiel-Grundsystem und fertige Spieldatei `build/AwakenedHunters.rbxlx`
+- 2D-Sprite-System (`SpriteController`, `SpriteData`)
+- 7 Klassen-Sprites (LuizMelo, CC0), liegen auf dem PC: Desktop/AwakenedHunters/out/Class1.png bis Class7.png
+
+## Offen
+1. Bilder bei Roblox hochladen und IDs in `src/shared/SpriteData.luau` eintragen
+2. Erster Test in Roblox Studio (bisher nur auf Schreibfehler geprüft)
+3. Gegner-Sprites: vollständiges Paket "Monsters Creatures Fantasy" nötig (bisher nur Update 1.3), Lizenz prüfen
+4. Pixel-Hintergründe suchen (CC0)

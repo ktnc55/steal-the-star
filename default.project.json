@@ -3,14 +3,42 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
+      "Shared": {
+        "$path": "src/shared"
+      }
     },
     "ServerScriptService": {
-      "GameServer": { "$path": "src/server/GameServer" }
+      "GameServer": {
+        "$path": "src/server/GameServer"
+      }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "GameClient": { "$path": "src/client/GameClient" }
+        "GameClient": {
+          "$path": "src/client/GameClient"
+        }
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": false
+      },
+      "Startplatte": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            60,
+            2,
+            60
+          ],
+          "Position": [
+            0,
+            0,
+            0
+          ],
+          "Neutral": true
+        }
       }
     }
   }

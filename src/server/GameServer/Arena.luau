@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 
+local Arena = {}
+
 -- Modelle aus Blender (optional). Fehlen sie, werden einfache Blöcke benutzt.
 function Arena.RotationFix()
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -19,7 +21,6 @@ local function asset(kind, themeKey)
 	return folder and folder:FindFirstChild(themeKey)
 end
 
-local Arena = {}
 
 local arenasFolder = Workspace:FindFirstChild("Arenas") or Instance.new("Folder")
 arenasFolder.Name = "Arenas"
@@ -213,7 +214,8 @@ function Arena.PlaceDecor(arena, theme)
 end
 
 function Arena.SpawnPosition(arena)
-	return CFrame.new(12, arena.Y + 4, arena.Z) * CFrame.Angles(0, -math.pi / 2, 0)
+	-- Start am Ende mit großem X: das ist auf dem Bildschirm links, gelaufen wird nach rechts
+	return CFrame.new(arena.Length - 12, arena.Y + 4, arena.Z) * CFrame.Angles(0, math.pi / 2, 0)
 end
 
 function Arena.Destroy(arena)

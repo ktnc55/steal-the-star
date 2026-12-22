@@ -17,7 +17,7 @@ local FOV = 38
 local shakeUntil = 0
 local shakeStrength = 0
 local camX = nil
-local facingDir = 1 -- 1 = rechts, -1 = links
+local facingDir = -1 -- -1 = auf dem Bildschirm rechts, 1 = links
 local forcedUntil = 0
 
 -- Blickrichtung setzen (z. B. Auto-Modus schaut zum Gegner)
@@ -26,6 +26,10 @@ function CameraController.SetFacing(dir, hold)
 		facingDir = dir
 		forcedUntil = os.clock() + (hold or 0.3)
 	end
+end
+
+function CameraController.GetFacing()
+	return facingDir
 end
 
 function CameraController.Shake(strength, duration)

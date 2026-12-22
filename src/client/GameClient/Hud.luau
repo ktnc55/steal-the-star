@@ -31,6 +31,9 @@ local ACCENT = Color3.fromRGB(80, 200, 255)
 
 local function make(class, props, children)
 	local inst = Instance.new(class)
+	if class == "UIListLayout" then
+		inst.SortOrder = Enum.SortOrder.LayoutOrder
+	end
 	for k, v in pairs(props or {}) do
 		if k ~= "Parent" then
 			inst[k] = v

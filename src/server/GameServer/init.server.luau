@@ -89,9 +89,9 @@ local function spawnEnemy(session, isBoss)
 	local themeIndex = Config.ThemeIndex(stage)
 	local model, size = Arena.MakeEnemy(arena, themeIndex, isBoss)
 
-	-- vor dem Spieler spawnen; wenn rechts kein Platz ist, links
+	-- rechts auf dem Bildschirm (= -X) spawnen; wenn dort kein Platz ist, auf der anderen Seite
 	local px = root.Position.X
-	local dir = (px < arena.Length - 70) and 1 or -1
+	local dir = (px > 70) and -1 or 1
 	local x = px + dir * (isBoss and 30 or math.random(22, 45))
 	x = math.clamp(x, 6, arena.Length - 6)
 	local y = arena.Y + size / 2

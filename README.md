@@ -32,6 +32,17 @@ beschwört Waffen und steigt in stärkere Klassen auf (Verwandlung mit Aura).
 | `src/client/GameClient/Effects.luau` | … › GameClient › `Effects` | ModuleScript (Kind von GameClient) |
 | `src/client/GameClient/Hud.luau` | … › GameClient › `Hud` | ModuleScript (Kind von GameClient) |
 
+## Schnellstart
+`build/AwakenedHunters.rbxlx` in Roblox Studio öffnen und **Play** drücken. Alle Skripte sind schon drin.
+
+### 2D-Sprites aktivieren
+1. Spiel einmal in Studio speichern/veröffentlichen, dann im **Asset Manager** die 7 Bilder `Class1.png` … `Class7.png` hochladen.
+2. Bei jedem Bild Rechtsklick › ID kopieren und in `ReplicatedStorage/Shared/SpriteData` oben eintragen.
+
+Grafiken: LuizMelo (itch.io), CC0.
+
+Datei neu bauen: `rojo build -o build/AwakenedHunters.rbxlx`
+
 ## Installation
 
 ### Weg A: Rojo (empfohlen, automatisch)

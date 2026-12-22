@@ -13,6 +13,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local CameraController = require(script.CameraController)
 local Effects = require(script.Effects)
 local Hud = require(script.Hud)
+local SpriteController = require(script.SpriteController)
 
 local player = Players.LocalPlayer
 
@@ -23,9 +24,17 @@ end)
 
 CameraController.Start()
 Hud.Start()
+SpriteController.Start()
+
+local lastHp = nil
 
 Remotes.State.OnClientEvent:Connect(function(state)
 	Hud.SetState(state)
+	SpriteController.SetClass(state.Data.Class)
+	if lastHp and state.HeroHp < lastHp then
+		SpriteController.Play("Hit")
+	end
+	lastHp = state.HeroHp
 end)
 
 Remotes.Damage.OnClientEvent:Connect(function(hits)
@@ -35,6 +44,16 @@ Remotes.Damage.OnClientEvent:Connect(function(hits)
 end)
 
 Remotes.SkillFx.OnClientEvent:Connect(function(info)
+	if info.Id == "basic" then
+		SpriteController.Play("Attack1")
+		if not SpriteController.IsActive() then
+			Effects.Skill(info) -- das Sprite hat schon einen eigenen Schlag-Effekt
+		end
+		return
+	end
+	if Config.Skills[info.Id] then
+		SpriteController.Play("Attack2")
+	end
 	Effects.Skill(info)
 	if info.Cooldown then
 		Hud.SkillUsed(info.Id, info.Cooldown)
