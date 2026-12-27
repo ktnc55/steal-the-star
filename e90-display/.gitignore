@@ -1,3 +1,5 @@
 .pio/
 test_core
 !test/test_core/
+preview
+*.ppm

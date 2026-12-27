@@ -3,7 +3,9 @@
 Ladedruck und Wassertemperatur mit Balken und Höchstwert in BMW-Orange, auf einem
 ESP32-S3 mit 1,9"-Display (LilyGO T-Display-S3).
 
-**Stand:** noch nicht auf echter Hardware oder im Auto getestet.
+![Vorschau](vorschau.png)
+
+**Stand:** kompiliert für das T-Display-S3, aber noch nicht auf echter Hardware oder im Auto getestet.
 
 ## Passt es zum Auto?
 

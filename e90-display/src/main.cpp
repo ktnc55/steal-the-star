@@ -4,6 +4,7 @@
 #include "config.h"
 #include "gauge_core.h"
 #include "obd_can.h"
+#include "screen.h"
 
 namespace {
 TFT_eSPI tft;
@@ -13,64 +14,17 @@ bool demo = DEMO_AT_START;
 bool canOk = false;
 uint32_t lastAnswer = 0;
 
-constexpr uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) {
-  return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
-}
-constexpr uint16_t BG = 0x0000;
-constexpr uint16_t ORANGE = rgb(255, 98, 0);
-constexpr uint16_t DIM = rgb(150, 58, 0);
-constexpr uint16_t TRACK = rgb(44, 18, 0);
-constexpr uint16_t COLD = rgb(60, 140, 255);
-constexpr uint16_t WARN = rgb(255, 20, 20);
-constexpr uint16_t PEAK = 0xFFFF;
-
-void drawRow(int y, const char* label, const char* unit, const gauge::Channel& ch,
-             int decimals, float lo, float hi, uint16_t color, bool atLimit) {
-  constexpr int X = 8, W = 304;
-  const bool ok = ch.fresh(millis(), STALE_MS);
-  char buf[24];
-
-  canvas.setTextColor(DIM, BG);
-  canvas.setTextDatum(TL_DATUM);
-  canvas.drawString(label, X, y, 2);
-  if (ch.hasPeak) snprintf(buf, sizeof buf, "MAX %.*f", decimals, ch.peak);
-  else strcpy(buf, "MAX --");
-  canvas.drawString(buf, X, y + 20, 2);
-
-  if (ok) snprintf(buf, sizeof buf, "%s%.*f", atLimit ? ">" : "", decimals, ch.value);
-  else strcpy(buf, "--");
-  canvas.setTextColor(ok ? color : DIM, BG);
-  canvas.setTextDatum(TR_DATUM);
-  canvas.drawString(buf, 268, y, 4);
-  canvas.setTextDatum(TL_DATUM);
-  canvas.drawString(unit, 276, y + 5, 2);
-
-  const int by = y + 42, bh = 24;
-  canvas.fillRect(X, by, W, bh, TRACK);
-  if (ok) canvas.fillRect(X, by, gauge::barPixels(ch.value, lo, hi, W), bh, color);
-  if (ch.hasPeak) {
-    const int px = gauge::barPixels(ch.peak, lo, hi, W - 3);
-    canvas.fillRect(X + px, by - 3, 3, bh + 6, PEAK);
-  }
-}
+constexpr screen::Limits LIMITS = {BOOST_MIN_BAR,  BOOST_MAX_BAR,  BOOST_WARN_BAR,
+                                   COOLANT_MIN_C,  COOLANT_MAX_C,  COOLANT_COLD_C,
+                                   COOLANT_WARN_C};
 
 void draw() {
-  canvas.fillSprite(BG);
-  const float b = state.boost.value, c = state.coolant.value;
-  drawRow(6, "LADEDRUCK", "bar", state.boost, 2, BOOST_MIN_BAR, BOOST_MAX_BAR,
-          b >= BOOST_WARN_BAR ? WARN : ORANGE, state.boostSaturated);
-  drawRow(90, "WASSER", "C", state.coolant, 0, COOLANT_MIN_C, COOLANT_MAX_C,
-          c >= COOLANT_WARN_C ? WARN : (c < COOLANT_COLD_C ? COLD : ORANGE), false);
-
+  const uint32_t now = millis();
   const char* status = nullptr;
   if (demo) status = "DEMO";
   else if (!canOk) status = "CAN-FEHLER";
-  else if (millis() - lastAnswer > STALE_MS) status = "KEINE DATEN";
-  if (status) {
-    canvas.setTextDatum(TC_DATUM);
-    canvas.setTextColor(BG, ORANGE);
-    canvas.drawString(status, 150, 6, 2);
-  }
+  else if (now - lastAnswer > STALE_MS) status = "KEINE DATEN";
+  screen::draw(canvas, state, LIMITS, now, STALE_MS, status);
   canvas.pushSprite(0, 0);
 }
 
@@ -131,7 +85,7 @@ void setup() {
   digitalWrite(TFT_BL, HIGH);
   canvas.setColorDepth(16);
   if (!canvas.createSprite(320, 170)) {
-    tft.fillScreen(BG);
+    tft.fillScreen(TFT_BLACK);
     tft.drawString("Zu wenig Speicher", 10, 10, 2);
     while (true) delay(1000);
   }
