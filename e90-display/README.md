@@ -7,13 +7,15 @@ ESP32-S3 mit 1,9"-Display (LilyGO T-Display-S3).
 
 ## Passt es zum Auto?
 
+- Eingestellt für E90 318d, Motor N47D20A, Erstzulassung 11/2008. Er sollte D-CAN haben.
 - Etwa ab März 2007 (D-CAN): dafür ist der Code geschrieben.
 - Ältere E90 (K-Line): noch nicht unterstützt.
 - Ladedruck gibt es nur bei Turbomotoren. Ob das Steuergerät den Saugrohrdruck über
   Standard-OBD liefert, zeigt erst der Versuch am Auto.
 - Der Standardwert endet bei 255 kPa absolut, also rund 1,5 bar Ladedruck. Am Anschlag
   zeigt das Display ein `>` vor der Zahl.
-- Die Warnschwellen in `src/config.h` sind Platzhalter, keine BMW-Grenzwerte.
+- Wasser wird unter 70 °C blau und ab 110 °C rot. Das sind Richtwerte, keine BMW-Grenzwerte.
+- Für den Ladedruck ist keine Warnung aktiv. Alles einstellbar in `src/config.h`.
 
 ## Anschluss
 
